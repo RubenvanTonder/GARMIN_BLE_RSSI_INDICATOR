@@ -35,6 +35,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
 
     // Update the view
     function onUpdate(dc as Dc) as Void {
+        View.onUpdate(dc);
         var width = dc.getWidth();
         var height = dc.getHeight();
 
@@ -46,7 +47,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
             header = "LOCKED";
         }
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(width / 2, height * 0.18, Graphics.FONT_MEDIUM,
+        dc.drawText(width / 2, height * 0.18, Graphics.FONT_TINY,
             header + "  " + _devices.size(),
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
@@ -69,8 +70,17 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
                 "No devices yet",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         } else {
+            if (_index >= _devices.size()) {
+                _index = _devices.size() - 1;
+            }
+            if (_index < 0) {
+                _index = 0;
+            }
             var device = _devices[_index];
-            var filtered = _filteredRssi[_index];
+            var filtered = device.getRssi();
+            if (_index < _filteredRssi.size()) {
+                filtered = _filteredRssi[_index];
+            }
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(width / 2, height * 0.38, Graphics.FONT_SMALL,
                 displayName(device),
@@ -108,10 +118,13 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         if (name != null) {
             return name;
         }
-        var uuids = device.getServiceUuids();
-        var first = uuids.next();
-        if (first != null) {
-            return "svc:" + first.toString();
+        try {
+            var uuids = device.getServiceUuids();
+            var first = uuids.next();
+            if (first != null) {
+                return "svc:" + first.toString();
+            }
+        } catch (e) {
         }
         var appearance = device.getAppearance();
         if (appearance != 0) {
@@ -140,10 +153,17 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         for (var i = 0; i < _devices.size(); i++) {
             if (result.isSameDevice(_devices[i])) {
                 _devices[i] = result;
-                _filteredRssi[i] = filterRssi(_filteredRssi[i], raw);
+                if (i < _filteredRssi.size()) {
+                    _filteredRssi[i] = filterRssi(_filteredRssi[i], raw);
+                } else {
+                    _filteredRssi.add(raw);
+                }
                 WatchUi.requestUpdate();
                 return;
             }
+        }
+        if (_devices.size() >= 50) {
+            return;
         }
         _devices.add(result);
         _filteredRssi.add(raw);
@@ -195,7 +215,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         var startX = (width - totalWidth) / 2;
         for (var i = 0; i < 5; i++) {
             var barLevelNum = i + 1;
-            var height = 10 + i * 6;
+            var height = 10 + i * 3;
             if (barLevelNum <= level) {
                 dc.setColor(barColor(barLevelNum), Graphics.COLOR_TRANSPARENT);
             } else {
@@ -209,8 +229,17 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         if (_devices.size() == 0) {
             return;
         }
+        if (_index >= _devices.size()) {
+            _index = _devices.size() - 1;
+        }
+        if (_index < 0) {
+            _index = 0;
+        }
         _lockedDevice = _devices[_index];
-        _lockedFilteredRssi = _filteredRssi[_index];
+        _lockedFilteredRssi = _lockedDevice.getRssi();
+        if (_index < _filteredRssi.size()) {
+            _lockedFilteredRssi = _filteredRssi[_index];
+        }
         if (!_scanning) {
             startScan();
         }

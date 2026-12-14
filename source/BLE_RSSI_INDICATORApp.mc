@@ -5,17 +5,17 @@ import Toybox.WatchUi;
 
 class BLE_RSSI_INDICATORApp extends Application.AppBase {
 
-    private var _view as BLE_RSSI_INDICATORView?;
-    private var _bleDelegate as BLE_RSSI_INDICATORBleDelegate?;
+    private var _view as BLE_RSSI_INDICATORView;
+    private var _bleDelegate as BLE_RSSI_INDICATORBleDelegate;
 
     function initialize() {
         AppBase.initialize();
         _view = new BLE_RSSI_INDICATORView();
+        _bleDelegate = new BLE_RSSI_INDICATORBleDelegate(_view);
     }
 
     // onStart() is called on application start up
     function onStart(state as Dictionary?) as Void {
-        _bleDelegate = new BLE_RSSI_INDICATORBleDelegate(_view);
         BluetoothLowEnergy.setDelegate(_bleDelegate);
     }
 
