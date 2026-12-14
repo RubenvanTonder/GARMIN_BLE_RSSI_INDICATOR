@@ -4,18 +4,20 @@ import Toybox.WatchUi;
 
 class BLE_RSSI_INDICATORMenuDelegate extends WatchUi.MenuInputDelegate {
 
-    function initialize() {
+    var view;
+
+    function initialize(view as BLE_RSSI_INDICATORView) {
         MenuInputDelegate.initialize();
+        self.view = view;
     }
 
     function onMenuItem(item as Symbol) as Void {
-        var view = WatchUi.getCurrentView();
-        if (view instanceof BLE_RSSI_INDICATORView) {
-            if (item == :item_start_vibe) {
-                view.startVibrationTimer();
-            } else if (item == :item_stop_vibe) {
-                view.stopVibrationTimer();
-            }
+        if (item == :item_increment) {
+            view.increment();
+        } else if (item == :item_decrement) {
+            view.decrement();
+        } else if (item == :item_reset) {
+            view.reset();
         }
     }
 

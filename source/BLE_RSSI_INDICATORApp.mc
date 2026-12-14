@@ -18,7 +18,9 @@ class BLE_RSSI_INDICATORApp extends Application.AppBase {
 
     // Return the initial view of your application here
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        return [ new BLE_RSSI_INDICATORView(), new BLE_RSSI_INDICATORDelegate() ];
+        var view = new BLE_RSSI_INDICATORView();
+        var delegate = new BLE_RSSI_INDICATORDelegate(view);
+        return [view, delegate];
     }
 
 }

@@ -117,3 +117,9 @@ Ble.onRssiRead = method(device, rssi, status) { ... }
 - [ ] Handles device out of range
 - [ ] Handles app background/foreground
 - [ ] Battery impact acceptable
+
+## Build & Simulator Notes (verified 2026-12-14)
+- Build/run via VS Code **Monkey C: Build** / **Monkey C: Run** (signed `bin/*.prg`); CLI needs `-f monkey.jungle -y <developer_key>`.
+- Simulator BLE is mock-only — validate scanning/RSSI on physical `epix2`.
+- Simulator window off-screen? Reset `WindowX/WindowY` in `%APPDATA%\Garmin\ConnectIQ\simulator.ini` to `100,100`.
+- Timers: use `new Timer.Timer()` + instance `start(callback, ms, repeat)` / `stop()` — no static `Timer.startTimer` exists.

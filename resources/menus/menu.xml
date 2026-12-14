@@ -1,4 +1,5 @@
 <menu id="MainMenu" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-    <menu-item id="item_start_vibe" label="@Strings.menu_label_start" />
-    <menu-item id="item_stop_vibe" label="@Strings.menu_label_stop" />
+    <menu-item id="item_increment" label="@Strings.menu_label_increment" />
+    <menu-item id="item_decrement" label="@Strings.menu_label_decrement" />
+    <menu-item id="item_reset" label="@Strings.menu_label_reset" />
 </menu>

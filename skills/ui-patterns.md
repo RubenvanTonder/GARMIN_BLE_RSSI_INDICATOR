@@ -111,21 +111,58 @@ function onKey(key) {
 ```
 
 ### Menu Delegate (MenuInputDelegate)
+Pass the view instance into the delegate constructor (SDK sample pattern).
+Do **not** use `WatchUi.getCurrentView()` inside `onMenuItem()` — while the
+menu is showing, the current view is the menu itself, so an `instanceof`
+check against your view always fails and the action never runs.
+
 ```monkeyc
-function onMenuItem(item) {
-    if (item == :item_start) { startScan(); }
-    else if (item == :item_stop) { stopScan(); }
-    else if (item == :item_settings) { pushSettingsView(); }
+class MyMenuDelegate extends WatchUi.MenuInputDelegate {
+    private var _view as MyView;
+
+    function initialize(view as MyView) {
+        MenuInputDelegate.initialize();
+        _view = view;
+    }
+
+    function onMenuItem(item as Symbol) as Void {
+        if (item == :item_start) { _view.startScan(); }
+        else if (item == :item_stop) { _view.stopScan(); }
+    }
 }
 ```
 
 ### Showing Menu
 ```monkeyc
-function onMenu() {
-    WatchUi.pushView(Rez.Menus.MainMenu(), new MenuDelegate(), WatchUi.SLIDE_UP);
+function onMenu() as Boolean {
+    WatchUi.pushView(new Rez.Menus.MainMenu(), new MyMenuDelegate(_view), WatchUi.SLIDE_UP);
     return true;
 }
 ```
+
+### App / Delegate Wiring (verified pattern)
+Create the view first, pass it to the delegate — never resolve it later
+via `getCurrentView()`:
+
+```monkeyc
+function getInitialView() as [Views] or [Views, InputDelegates] {
+    var view = new MyView();
+    var delegate = new MyDelegate(view);
+    return [view, delegate];
+}
+```
+
+### epix2 Button Map (from Devices/epix2/simulator.json)
+| Physical | Behavior callback | Notes |
+|----------|-------------------|-------|
+| START (enter) | `onSelect()` | |
+| UP tap | `onPreviousPage()` | |
+| UP hold | `onMenu()` | Opens menu |
+| DOWN | `onNextPage()` | |
+| BACK (esc) | `onBack()` | Default: exit view |
+
+Map actions to behaviors, not raw keys, for portability. Update on-screen
+hints to match the actual mapping.
 
 ## Navigation Between Views
 
@@ -177,21 +214,52 @@ dc.drawBitmap(x, y, bitmap);
 
 ## Animations
 
-### Timer-based Animation
+### Timer-based Animation (verified SDK 9.3.1)
+`Toybox.Timer.Timer` is an instantiable class — there are **no** static
+`Timer.startTimer()` / `Timer.stopTimer()` methods. Correct pattern:
+
 ```monkeyc
+import Toybox.Timer;
+
 var animTimer = null;
 
 function onShow() {
-    animTimer = Timer.startTimer(100, true, method() {
-        // Update animation state
-        requestUpdate();  // Triggers onUpdate
-    });
+    animTimer = new Timer.Timer();
+    animTimer.start(method(:onAnimTick), 100, true);
+}
+
+function onAnimTick() as Void {
+    WatchUi.requestUpdate();
 }
 
 function onHide() {
-    if (animTimer) { Timer.stopTimer(animTimer); }
+    if (animTimer != null) {
+        animTimer.stop();
+        animTimer = null;
+    }
 }
 ```
+
+Signature: `start(callback, timeMs, repeat)`. Stop with instance `stop()`.
+To pause on hide but resume on show, stop the timer without clearing the
+"active" flag; restart in `onShow()`.
+
+### Haptics (Attention)
+```monkeyc
+import Toybox.Attention;
+
+function vibrateOnce() as Void {
+    if (Attention has :vibrate) {
+        var vibeData = [
+            new Attention.VibeProfile(50, 200)  // 50% duty, 200 ms
+        ];
+        Attention.vibrate(vibeData);
+    }
+}
+```
+`VibeProfile(dutyCyclePercent, lengthMs)`. Simulator has no motor — verify
+haptics on device only. Avoid calling `vibrate()` during `onShow()` before
+first draw; trigger from button handlers or timer callbacks instead.
 
 ### Easing Functions
 ```monkeyc

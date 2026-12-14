@@ -115,18 +115,27 @@ device.requestConnectionParameters(connParams);
 
 ### RSSI Reading Strategy
 ```monkeyc
-// Read RSSI periodically, not continuously
+import Toybox.Timer;
+
+// Read RSSI periodically, not continuously.
+// NOTE: Timer.Timer is a class — use instance start/stop, never static calls.
 var rssiTimer = null;
 var RSSI_READ_INTERVAL = 1000;  // 1 second
 
 function startRssiMonitoring(device) {
-    rssiTimer = Timer.startTimer(RSSI_READ_INTERVAL, true, method() {
-        device.readRemoteRssi();
-    });
+    rssiTimer = new Timer.Timer();
+    rssiTimer.start(method(:onRssiTick), RSSI_READ_INTERVAL, true);
+}
+
+function onRssiTick() as Void {
+    device.readRemoteRssi();
 }
 
 function stopRssiMonitoring() {
-    if (rssiTimer) { Timer.stopTimer(rssiTimer); }
+    if (rssiTimer != null) {
+        rssiTimer.stop();
+        rssiTimer = null;
+    }
 }
 
 Ble.onRssiRead = method(device, rssi, status) {
@@ -207,12 +216,13 @@ function logError(msg) {
 - Null out references in onHide
 
 ### Build for Device
+Use VS Code **Monkey C: Build** (signed with developer key). CLI equivalent:
 ```bash
 # Release build (no debug symbols, optimized)
-monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc -d epix2 -r
+monkeyc -o bin/BLE_RSSI_INDICATOR.prg -f monkey.jungle -y <developer_key> -d epix2 -r -w
 
 # Debug build (with symbols, for debugging)
-monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc -d epix2 -g
+monkeyc -o bin/BLE_RSSI_INDICATOR.prg -f monkey.jungle -y <developer_key> -d epix2 -g -w
 ```
 
 ## API Level Considerations

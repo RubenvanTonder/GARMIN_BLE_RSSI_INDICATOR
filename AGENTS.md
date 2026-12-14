@@ -152,3 +152,10 @@ Create new skill files as needed during development.
 
 ## Version History
 - 2026-12-14: Initial creation with project setup and conventions
+- 2026-12-14: Verified baseline working on device + simulator (counter + haptics). Key patterns established:
+  - Delegate receives view via constructor (`new Delegate(view)` in `getInitialView()`); never `WatchUi.getCurrentView()` + `instanceof` in handlers (menu is current view during `onMenuItem`)
+  - `Toybox.Timer.Timer` is a class: `new Timer.Timer()` + `start(callback, ms, repeat)` / `stop()` — no static `startTimer`/`stopTimer`
+  - Haptics: `Attention.vibrate([VibeProfile(50, 200)])` guarded by `has :vibrate`; simulator has no motor (device-only verification)
+  - epix2 buttons: START=`onSelect`, UP-tap=`onPreviousPage`, UP-hold=`onMenu`, DOWN=`onNextPage`, BACK=`onBack`
+  - Build/run via VS Code Monkey C tasks (signed `bin/*.prg`, key at `%APPDATA%\Garmin\developer_key`); simulator window position in `simulator.ini` (reset to 100,100 if off-screen)
+  - Skills updated: ui-patterns, testing, ble-development, device-optimization

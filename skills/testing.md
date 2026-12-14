@@ -32,14 +32,22 @@ class TestHelpers {
 ### 2. Simulator Testing
 Fast iteration for UI, logic, flow.
 
-#### Setup
-```bash
-# Build for simulator (default device)
-monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc
+#### Setup (VS Code — preferred)
+1. Command Palette (`Ctrl+Shift+P`) → **Monkey C: Build** (builds `bin/BLE_RSSI_INDICATOR.prg` for `epix2_sim`, signed with `developer_key`)
+2. Command Palette → **Monkey C: Run** (launches `simulator.exe` with the `.prg`)
+3. Build output appears in the task terminal; compile errors in **Problems** (`Ctrl+Shift+M`); language-server log in **View → Output → Monkey C**
 
-# Run simulator
-connectiq sim BLE_RSSI_INDICATOR.prg
+Direct CLI also works if `monkeyc` is on PATH and `-y <developer_key>` is supplied:
+```bash
+monkeyc -o bin/BLE_RSSI_INDICATOR.prg -f monkey.jungle -y <path-to-developer_key> -d epix2_sim -w
 ```
+Developer key on this machine: `%APPDATA%\Garmin\developer_key` (no `.der` extension).
+
+#### Simulator Troubleshooting
+- **Watch flashes then disappears / doesn't show up**: check `%APPDATA%\Garmin\ConnectIQ\simulator.ini` — `WindowX/WindowY` may point off-screen (e.g. `2466` on a disconnected monitor). Reset to `100,100`. Also `Alt+Tab` — the window may open behind VS Code.
+- **Stale build**: `bin/test_epix2_*.prg` from an earlier build can mask fixes. Always **Monkey C: Build** immediately before **Monkey C: Run**.
+- **Multiple instances**: close any existing `simulator.exe` before relaunching.
+- **Runtime crash on launch**: IQ error dialog appears inside the simulator window with file:line. Copy that text — Problems panel only shows compile-time issues.
 
 #### What to Test in Simulator
 - [ ] App launches without crash
@@ -57,6 +65,7 @@ connectiq sim BLE_RSSI_INDICATOR.prg
 - **BLE**: Limited/mock support only
 - **GPS**: Simulated locations
 - **Sensors**: Simulated data
+- **Haptics**: No vibration motor — `Attention.vibrate()` calls execute but are not felt. Verify haptics on device only; use UI flash/counter in sim to verify the code path.
 - **Performance**: Runs on x86, much faster than device
 - **Display**: Window, not round AMOLED
 - **AOD**: Not simulated
@@ -66,15 +75,10 @@ connectiq sim BLE_RSSI_INDICATOR.prg
 Essential for BLE, performance, real-world validation.
 
 #### Setup
-```bash
-# Build for epix gen 2 (debug)
-monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc -d epix2 -g
-
-# Deploy via USB
-connectiq deploy BLE_RSSI_INDICATOR.prg
-
-# Or use VS Code: "Monkey C: Run" with device selected
-```
+Use VS Code **Monkey C: Build** (device `epix2`), then deploy the signed
+`bin/BLE_RSSI_INDICATOR.prg` via Garmin Express / USB sideload, or
+**Monkey C: Run** with the physical device selected where supported.
+CLI equivalent requires `-y <developer_key>` and `-f monkey.jungle`.
 
 #### What to Test on Device
 - [ ] **BLE Scan**: Finds real devices, RSSI values realistic
@@ -96,13 +100,10 @@ connectiq deploy BLE_RSSI_INDICATOR.prg
 Run after each significant change:
 
 ```bash
-# Quick regression script
-#!/bin/bash
-echo "Building for simulator..."
-monkeyc -o test_sim.prg -m manifest.xml -z resources/*.xml -u source/*.mc
-echo "Building for epix2..."
-monkeyc -o test_epix2.prg -m manifest.xml -z resources/*.xml -u source/*.mc -d epix2
-echo "Build complete. Deploy test_epix2.prg to device."
+# Quick regression (VS Code tasks preferred: Monkey C: Build)
+monkeyc -o bin/BLE_RSSI_INDICATOR.prg -f monkey.jungle -y <developer_key> -d epix2_sim -w
+monkeyc -o bin/BLE_RSSI_INDICATOR.prg -f monkey.jungle -y <developer_key> -d epix2 -w
+echo "Build complete. Deploy bin/BLE_RSSI_INDICATOR.prg to device."
 ```
 
 ## Test Scenarios for BLE RSSI Indicator
@@ -230,9 +231,13 @@ System.println("DEBUG: State = " + state.toString());
 
 ## Release Build
 ```bash
-# Production build (optimized, no debug)
-monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc -d epix2 -r
-
-# Create .iq file for store
-connectiq package -m manifest.xml -o BLE_RSSI_INDICATOR.iq
+# Production build via VS Code Monkey C: Build (signed, epix2)
+# CLI equivalent:
+monkeyc -o bin/BLE_RSSI_INDICATOR.prg -f monkey.jungle -y <developer_key> -d epix2 -r -w
 ```
+
+## Verified Baseline (2026-12-14)
+Counter app confirmed working on device + simulator:
+- START increments, DOWN decrements, UP-hold opens menu, BACK exits
+- `VibeProfile(50, 200)` pulse on increment/decrement (device only)
+- Delegate receives view via constructor; no `getCurrentView()` lookups

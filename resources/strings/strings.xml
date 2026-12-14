@@ -3,6 +3,7 @@
 
     <string id="prompt">Click the menu button</string>
 
-    <string id="menu_label_start">Start Vibration</string>
-    <string id="menu_label_stop">Stop Vibration</string>
+    <string id="menu_label_increment">Increment</string>
+    <string id="menu_label_decrement">Decrement</string>
+    <string id="menu_label_reset">Reset</string>
 </strings>
