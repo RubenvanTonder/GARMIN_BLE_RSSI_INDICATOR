@@ -1,0 +1,153 @@
+# AGENTS.md - Garmin Connect IQ Monkey C Development Instructions
+
+## Project Overview
+- **App Name**: BLE_RSSI_INDICATOR
+- **Target Device**: Garmin epix gen 2 (and compatible devices)
+- **Language**: Monkey C
+- **SDK**: Connect IQ SDK
+- **Min API Level**: 5.0.0
+
+## Project Structure
+```
+BLE_RSSI_INDICATOR/
+├── manifest.xml          # App manifest (auto-generated, edit via VS Code commands)
+├── monkey.jungle         # Project configuration
+├── AGENTS.md             # This file
+├── skills/               # Domain-specific skills (created as needed)
+├── resources/
+│   ├── drawables/        # Images, icons
+│   ├── layouts/          # UI layouts
+│   ├── menus/            # Menu definitions
+│   └── strings/          # Localized strings
+└── source/
+    ├── BLE_RSSI_INDICATORApp.mc        # Application entry point
+    ├── BLE_RSSI_INDICATORDelegate.mc   # Main view delegate
+    ├── BLE_RSSI_INDICATORMenuDelegate.mc # Menu delegate
+    └── BLE_RSSI_INDICATORView.mc       # Main view
+```
+
+## Build & Run Commands
+
+### Prerequisites
+- Garmin Connect IQ SDK installed
+- `monkeyc` compiler in PATH
+- `connectiq` CLI tool in PATH (optional, for device deployment)
+
+### Build Commands
+```bash
+# Build for simulator (default device from monkey.jungle)
+monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc
+
+# Build for specific device (epix gen 2)
+monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc -d epix2
+
+# Build with debug symbols
+monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc -d epix2 -g
+```
+
+### Run Commands
+```bash
+# Run in simulator
+connectiq sim BLE_RSSI_INDICATOR.prg
+
+# Deploy to device (requires device connected via USB)
+connectiq deploy BLE_RSSI_INDICATOR.prg
+
+# Or use VS Code tasks (preferred)
+# Ctrl+Shift+P -> "Monkey C: Build" / "Monkey C: Run"
+```
+
+## Code Style Conventions
+
+### Monkey C Specific
+- **Class names**: PascalCase (e.g., `BLE_RSSI_INDICATORView`)
+- **Method names**: camelCase (e.g., `onUpdate`, `getInitialView`)
+- **Constants**: UPPER_SNAKE_CASE (e.g., `MAX_RSSI_VALUE`)
+- **Variables**: camelCase (e.g., `rssiValue`, `bleDevice`)
+- **Symbols**: Prefix with colon (e.g., `:item_1`, `:menu_main`)
+
+### File Organization
+- One class per file (matching class name)
+- Imports at top, grouped by module
+- `initialize()` method first, then lifecycle methods, then custom methods
+
+### Resource References
+- Use `@Strings.key` for strings
+- Use `@Drawables.key` for images
+- Use `Rez.Layouts.LayoutName` for layouts
+- Use `Rez.Menus.MenuName` for menus
+
+## Development Workflow
+
+### Before Making Changes
+1. **Always prompt the user** before taking any action (per user requirement)
+2. Read relevant files to understand current implementation
+3. Explain the plan and get confirmation
+4. Make changes incrementally
+5. Verify with build
+
+### Adding New Features
+1. Update `manifest.xml` for new permissions/products via VS Code commands
+2. Add strings to `resources/strings/strings.xml`
+3. Add layouts to `resources/layouts/`
+4. Add drawables to `resources/drawables/`
+5. Implement logic in `source/`
+6. Update this AGENTS.md if new patterns emerge
+
+### BLE Development (for RSSI Indicator)
+- Use `Toybox.Communications.Ble` module
+- Request `:communications_ble` permission in manifest
+- Handle BLE scanning, connection, and RSSI reading
+- Consider battery impact of continuous scanning
+- Test on actual device (simulator BLE support limited)
+
+## Testing Strategy
+1. **Simulator**: Fast iteration, UI testing
+2. **Device (epix gen 2)**: Real BLE, performance, battery testing
+3. **Multiple API levels**: Test min API 5.0.0 and higher
+
+## Common Patterns
+
+### View Lifecycle
+```monkeyc
+function onLayout(dc) { setLayout(Rez.Layouts.MainLayout(dc)); }
+function onShow() { /* load resources, start timers */ }
+function onUpdate(dc) { View.onUpdate(dc); /* custom drawing */ }
+function onHide() { /* free resources, stop timers */ }
+```
+
+### Delegate Pattern
+- `BehaviorDelegate` for view input handling
+- `MenuInputDelegate` for menu handling
+- Return `true` from `onMenu()` to consume menu button
+
+### Resource Access
+```monkeyc
+// Strings
+var label = Lang.getString("@Strings.prompt");
+
+// Drawables
+var icon = Rez.Drawables.LauncherIcon();
+
+// Layouts (in onLayout)
+setLayout(Rez.Layouts.MainLayout(dc));
+```
+
+## Skills Folder
+The `skills/` directory contains domain-specific guidance:
+- `ble-development.md` - BLE scanning, connections, RSSI
+- `ui-patterns.md` - WatchUi patterns, layouts, animations
+- `device-optimization.md` - epix gen 2 specific optimizations
+- `testing.md` - Simulator vs device testing strategies
+
+Create new skill files as needed during development.
+
+## Important Reminders
+- **ALWAYS PROMPT USER BEFORE ACTING** - This is a standing requirement
+- Edit `manifest.xml` only through VS Code commands ("Monkey C: Edit Application", etc.)
+- Keep `monkey.jungle` simple - it just references `manifest.xml`
+- Test on actual epix gen 2 for BLE functionality
+- Update this file when new conventions or patterns are established
+
+## Version History
+- 2026-12-14: Initial creation with project setup and conventions

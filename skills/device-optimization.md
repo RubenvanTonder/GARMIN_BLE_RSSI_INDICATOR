@@ -1,0 +1,228 @@
+# Device Optimization Skill - Garmin epix gen 2
+
+## Device Specifications
+- **Model**: epix (Gen 2) / epix Pro
+- **Screen**: 260 x 260 pixels, round, AMOLED
+- **Processor**: Sony CXD5602 (Cortex-M4F @ 120 MHz)
+- **Memory**: 64 MB RAM, 32 MB storage for apps
+- **BLE**: Bluetooth 5.0 / BLE 5.0
+- **Sensors**: GPS, HR, Pulse Ox, Compass, Barometer, Accelerometer, Gyroscope
+- **Battery**: Up to 16 days (smartwatch), 42 hrs (GPS)
+- **API Level**: 7.0.0+ (min 5.0.0 for this app)
+
+## Performance Optimization
+
+### Memory Management
+```monkeyc
+// Reuse objects instead of creating new ones
+var rssiLabel = "";  // Reuse string buffer
+function updateRssi(rssi) {
+    rssiLabel = "RSSI: " + rssi + " dBm";  // Reassign, not new String()
+    requestUpdate();
+}
+
+// Free bitmaps when not needed
+function onHide() {
+    if (backgroundBitmap) {
+        backgroundBitmap = null;  // Allow GC
+    }
+}
+```
+
+### CPU Efficiency
+- **Minimize onUpdate work** - Only draw what changed
+- **Use requestUpdate()** - Not continuous timers for UI
+- **Batch BLE operations** - Don't scan continuously
+- **Throttle sensor reads** - GPS/HR at reasonable intervals
+
+### Battery Optimization
+```monkeyc
+// Scan intervals - balance responsiveness vs battery
+var SCAN_DURATION = 5000;    // 5 seconds active scan
+var SCAN_INTERVAL = 30000;   // 30 seconds between scans
+
+// Adaptive scanning
+if (deviceFound) {
+    SCAN_INTERVAL = 60000;   // Slow down when connected
+} else {
+    SCAN_INTERVAL = 15000;   // Faster when searching
+}
+```
+
+## Display Optimization (AMOLED)
+
+### Always-On Display (AOD)
+```monkeyc
+function onEnterSleep() {
+    // Simplify UI for AOD
+    showSimplifiedView = true;
+    requestUpdate();
+}
+
+function onExitSleep() {
+    showSimplifiedView = false;
+    requestUpdate();
+}
+
+function onUpdate(dc) {
+    View.onUpdate(dc);
+    if (showSimplifiedView) {
+        drawMinimalRssi(dc);  // Just number, no animations
+    } else {
+        drawFullRssi(dc);     // Bars, animations, details
+    }
+}
+```
+
+### High Contrast for Sunlight
+```monkeyc
+// Use high contrast colors
+var RSSI_GOOD = Graphics.COLOR_GREEN;      // 0x00FF00
+var RSSI_OK = Graphics.COLOR_YELLOW;       // 0xFFFF00
+var RSSI_POOR = Graphics.COLOR_ORANGE;     // 0xFFA500
+var RSSI_BAD = Graphics.COLOR_RED;         // 0xFF0000
+var BG_COLOR = Graphics.COLOR_BLACK;       // 0x000000 (AMOLED true black)
+var TEXT_COLOR = Graphics.COLOR_WHITE;     // 0xFFFFFF
+```
+
+## BLE Optimization for epix gen 2
+
+### Scan Parameters
+```monkeyc
+// BLE 5.0 extended advertising support
+var scanParams = {
+    :timeout => 5000,
+    :filter => {
+        :serviceUuids => [ :uuid_180d ],  // Target specific service
+        :manufacturerId => 0x004C         // Apple example
+    },
+    :phy => Ble.PHY_LE_1M,  // or PHY_LE_2M, PHY_LE_CODED
+    :scanType => Ble.SCAN_TYPE_ACTIVE
+};
+```
+
+### Connection Parameters
+```monkeyc
+// Request optimal connection parameters for RSSI monitoring
+var connParams = {
+    :minInterval => 200,   // 250ms (200 * 1.25ms)
+    :maxInterval => 400,   // 500ms
+    :latency => 0,
+    :timeout => 500        // 5 seconds
+};
+device.requestConnectionParameters(connParams);
+```
+
+### RSSI Reading Strategy
+```monkeyc
+// Read RSSI periodically, not continuously
+var rssiTimer = null;
+var RSSI_READ_INTERVAL = 1000;  // 1 second
+
+function startRssiMonitoring(device) {
+    rssiTimer = Timer.startTimer(RSSI_READ_INTERVAL, true, method() {
+        device.readRemoteRssi();
+    });
+}
+
+function stopRssiMonitoring() {
+    if (rssiTimer) { Timer.stopTimer(rssiTimer); }
+}
+
+Ble.onRssiRead = method(device, rssi, status) {
+    if (status == Ble.STATUS_SUCCESS) {
+        updateRssiDisplay(rssi);
+    }
+};
+```
+
+## Storage Optimization
+
+### Settings Persistence
+```monkeyc
+using Toybox.Application;
+
+// Save settings
+function saveSettings(settings) {
+    Application.setAppProperty("settings", settings);
+}
+
+// Load settings
+function loadSettings() {
+    return Application.getAppProperty("settings") ?? getDefaultSettings();
+}
+```
+
+### Logging (Minimal)
+```monkeyc
+// Only log errors in production
+function logError(msg) {
+    if (DEBUG_BUILD) { System.println("ERROR: " + msg); }
+}
+
+// Use System.println sparingly - impacts performance
+```
+
+## Testing on epix gen 2
+
+### Simulator vs Device Differences
+| Feature | Simulator | Device |
+|---------|-----------|--------|
+| BLE Scan | Limited/Mock | Full hardware |
+| BLE Connect | Mock | Real |
+| RSSI Values | Simulated | Real dBm |
+| GPS | Simulated | Real |
+| Sensors | Simulated | Real |
+| Performance | Fast x86 | Cortex-M4F |
+| Display | Window | AMOLED round |
+| AOD | Not simulated | Real |
+
+### Device Testing Checklist
+- [ ] BLE scan finds devices
+- [ ] Connection establishes reliably
+- [ ] RSSI updates in real-time
+- [ ] UI responsive at 60fps (or 30fps AOD)
+- [ ] Battery drain acceptable (<5%/hour scanning)
+- [ ] Works in bright sunlight
+- [ ] Works in AOD mode
+- [ ] Handles wrist gestures (raise to wake)
+- [ ] Survives app suspend/resume
+- [ ] Handles Bluetooth toggle off/on
+
+## Common epix gen 2 Issues
+
+### "App Not Responding" (ANR)
+- Keep onUpdate under 16ms (60fps) or 33ms (30fps)
+- Move heavy work to background (limited in Monkey C)
+- Use Timer for periodic work, not busy loops
+
+### BLE Disconnections
+- Implement auto-reconnect with backoff
+- Handle `Ble.STATUS_CONNECTION_TERMINATED`
+- Save bonded device list for quick reconnect
+
+### Memory Pressure
+- Monitor with `System.getFreeMemory()`
+- Avoid large bitmap allocations
+- Null out references in onHide
+
+### Build for Device
+```bash
+# Release build (no debug symbols, optimized)
+monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc -d epix2 -r
+
+# Debug build (with symbols, for debugging)
+monkeyc -o BLE_RSSI_INDICATOR.prg -m manifest.xml -z resources/*.xml -u source/*.mc -d epix2 -g
+```
+
+## API Level Considerations
+- **Min API 5.0.0**: Basic BLE, WatchUi
+- **API 6.0.0+**: Improved BLE, Glide UI
+- **API 7.0.0+**: epix gen 2 native, BLE 5.0 features
+- Use feature detection: `if (Ble.hasFeature(Ble.FEATURE_EXTENDED_ADVERTISING))`
+
+## Resources
+- Garmin Connect IQ SDK Documentation
+- Monkey C API Reference
+- epix gen 2 Product Page (developer.garmin.com)
+- Connect IQ Store Guidelines
