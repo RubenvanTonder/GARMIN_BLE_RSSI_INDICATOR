@@ -2,10 +2,20 @@
 *.prg
 *.iq
 *.bin
+*.prg.debug.xml
+*.prg.debug
 
 # Debug symbols
 *.debug
 *.map
+
+# Monkey C compiler intermediates (VS Code extension)
+gen/
+mir/
+internal-mir/
+
+# Developer key (never commit)
+*.der
 
 # IDE/Editor
 .vscode/
