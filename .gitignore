@@ -1,0 +1,38 @@
+# Garmin Connect IQ / Monkey C build outputs
+*.prg
+*.iq
+*.bin
+
+# Debug symbols
+*.debug
+*.map
+
+# IDE/Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Connect IQ SDK
+*.cix
+*.cix.dep
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+
+# Build directories
+bin/
+build/
+dist/
+out/
+
+# Local settings (if any)
+local.properties
+local.mk
