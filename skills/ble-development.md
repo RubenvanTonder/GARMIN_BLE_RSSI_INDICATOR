@@ -4,53 +4,84 @@
 Guide for implementing BLE functionality in Monkey C for the BLE_RSSI_INDICATOR app.
 
 ## Required Permissions
-Add to `manifest.xml` via "Monkey C: Edit Permissions":
-```xml
-<iq:permission name="communications_ble" />
-```
+Manifest already declares `<iq:uses-permission id="BluetoothLowEnergy"/>`
+(edit via VS Code "Monkey C: Edit Permissions" if changed).
 
-## Key Modules
-- `Toybox.Communications.Ble` - Main BLE API
-- `Toybox.Communications.Ble.BleDevice` - Represents a BLE device
-- `Toybox.Communications.Ble.BleService` - GATT service
-- `Toybox.Communications.Ble.BleCharacteristic` - GATT characteristic
+## Key Modules (verified SDK 9.3.1)
+- `Toybox.BluetoothLowEnergy` - Main BLE API (NOT `Toybox.Communications.Ble`)
+- `BluetoothLowEnergy.BleDelegate` - Callback base class (`onScanResults`)
+- `BluetoothLowEnergy.ScanResult` - Advertisement: `getDeviceName()`, `getRssi()`, `isSameDevice()`, `getServiceUuids()`
+- `BluetoothLowEnergy.Device` - Connected/pairing device (GATT)
 
 ## Common Patterns
 
-### Scanning for Devices
+### Scanning for Devices (verified working on epix2)
 ```monkeyc
-using Toybox.Communications.Ble;
+import Toybox.BluetoothLowEnergy;
 
-var scanner = Ble.startScan({
-    :timeout => 10000,  // 10 seconds
-    :filter => {
-        :serviceUuids => [ :uuid_180d ]  // Heart Rate service example
+// 1. Delegate forwards results to the view
+class MyBleDelegate extends BluetoothLowEnergy.BleDelegate {
+    private var _view as MyView;
+    function initialize(view as MyView) {
+        BleDelegate.initialize();
+        _view = view;
     }
-});
+    function onScanResults(scanResults as Iterator) as Void {
+        for (var r = scanResults.next(); r != null; r = scanResults.next()) {
+            if (r instanceof BluetoothLowEnergy.ScanResult) {
+                _view.addScanResult(r);
+            }
+        }
+    }
+}
 
-// Handle results via Ble.onScanResult callback
+// 2. Register once in App.onStart (single shared view instance)
+BluetoothLowEnergy.setDelegate(_bleDelegate);
+
+// 3. Start/stop scanning
+BluetoothLowEnergy.setScanState(BluetoothLowEnergy.SCAN_STATE_SCANNING);
+BluetoothLowEnergy.setScanState(BluetoothLowEnergy.SCAN_STATE_OFF);
 ```
 
-### Connecting to Device
-```monkeyc
-var device = Ble.getDevice(deviceAddress);
-device.connect({
-    :timeout => 10000,
-    :autoConnect => false
-});
+Dedupe/refresh by `isSameDevice()`; replace the stored result so RSSI stays live.
 
-// Handle connection via Ble.onConnectionStateChange
+### Unnamed Devices (verified on epix2)
+Many advertisers broadcast no name — `getDeviceName()` returns `null`
+(beacons, sensors advertising service data only). This is expected, not a
+bug. `ScanResult` has **no address getter**; distinguish unnamed devices
+with a fallback label: first service UUID via `getServiceUuids().next()`,
+else `getAppearance()`, else `(unnamed)`. See `displayName()` in
+`BLE_RSSI_INDICATORView`.
+
+### RSSI Filtering (verified)
+Raw `getRssi()` jitters between advertisements. Smooth per device with an
+EMA (`filtered = (prev*7 + raw*3)/10`, seeded with the first raw sample)
+and drive both the numeric readout and the 5-bar indicator from the
+filtered value. Keep a parallel filtered array aligned with the device
+list; seed the locked filter from the browsed value on lock. See
+`filterRssi()` / `barLevel()` in `BLE_RSSI_INDICATORView` and
+`ui-patterns.md` Signal Strength Visualization.
+
+### Lock-On Mode (track one device)
+Keep scanning, but filter `addScanResult` to the locked device
+(`result.isSameDevice(_lockedDevice)` → update stored result + redraw;
+ignore all others). START toggles lock/unlock; UP/DOWN browse only when
+unlocked. Display locked name + large RSSI. See
+`BLE_RSSI_INDICATORView.lockOnCurrent()` / `toggleLock()`.
+
+### Connecting to Device
+Pair from a `ScanResult` (see SDK `NordicThingy52` sample):
+```monkeyc
+var device = BluetoothLowEnergy.pairDevice(scanResult);
+// Handle BleDelegate.onConnectedStateChanged(device, state)
+BluetoothLowEnergy.unpairDevice(device);
 ```
 
 ### Reading RSSI
 ```monkeyc
-// RSSI available on connected device
-var rssi = device.getRssi();  // Returns Int (dBm)
-
-// Or during scan
-Ble.onScanResult = method(device, rssi, advData) {
-    // rssi is available here during scan
-}
+// During scanning (no connection needed) — this app's approach:
+var rssi = scanResult.getRssi();  // Number, dBm (negative)
+var name = scanResult.getDeviceName();  // String or null
 ```
 
 ### GATT Operations
@@ -79,15 +110,12 @@ characteristic.setNotify(true, {
 ```
 
 ## Callbacks to Implement
+Override methods on a `BluetoothLowEnergy.BleDelegate` subclass:
 ```monkeyc
-// In your delegate or app class
-Ble.onScanResult = method(device, rssi, advData) { ... }
-Ble.onConnectionStateChange = method(device, state) { ... }
-Ble.onServicesDiscovered = method(device, status) { ... }
-Ble.onCharacteristicRead = method(device, characteristic, status) { ... }
-Ble.onCharacteristicWrite = method(device, characteristic, status) { ... }
-Ble.onCharacteristicChanged = method(device, characteristic) { ... }
-Ble.onRssiRead = method(device, rssi, status) { ... }
+function onScanResults(scanResults as Iterator) as Void { ... }
+function onConnectedStateChanged(device as Device, state as ConnectionState) as Void { ... }
+function onCharacteristicChanged(char as Characteristic, value as ByteArray) as Void { ... }
+function onDescriptorWrite(descriptor as Descriptor, status as Status) as Void { ... }
 ```
 
 ## Best Practices for RSSI Indicator
@@ -104,10 +132,10 @@ Ble.onRssiRead = method(device, rssi, status) { ... }
 - Screen size: 260x260 (consider UI layout)
 
 ## Common Issues
-- **Permission denied**: Check manifest has `communications_ble`
-- **Scan not starting**: Ensure Bluetooth enabled on watch
+- **Permission denied**: Check manifest has `BluetoothLowEnergy`
+- **Scan not starting**: Ensure Bluetooth enabled on watch; `setDelegate` called in `onStart`
 - **Connection fails**: Check device address, bonding state
-- **RSSI not updating**: Verify `onRssiRead` callback registered
+- **RSSI not updating**: Verify `onScanResults` override + scanning state; in lock-on mode confirm `isSameDevice` filter matches
 
 ## Testing Checklist
 - [ ] Scan finds target device

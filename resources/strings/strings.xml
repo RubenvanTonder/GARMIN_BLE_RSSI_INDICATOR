@@ -5,5 +5,7 @@
 
     <string id="menu_label_start_scan">Start Scan</string>
     <string id="menu_label_stop_scan">Stop Scan</string>
+    <string id="menu_label_lock">Lock Device</string>
+    <string id="menu_label_unlock">Unlock</string>
     <string id="menu_label_clear">Clear List</string>
 </strings>

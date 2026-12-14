@@ -16,6 +16,10 @@ class BLE_RSSI_INDICATORMenuDelegate extends WatchUi.MenuInputDelegate {
             view.startScan();
         } else if (item == :item_stop_scan) {
             view.stopScan();
+        } else if (item == :item_lock) {
+            view.lockOnCurrent();
+        } else if (item == :item_unlock) {
+            view.unlock();
         } else if (item == :item_clear) {
             view.clearDevices();
         }

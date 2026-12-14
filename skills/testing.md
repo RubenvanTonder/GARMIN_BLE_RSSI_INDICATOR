@@ -241,3 +241,9 @@ Counter app confirmed working on device + simulator:
 - START increments, DOWN decrements, UP-hold opens menu, BACK exits
 - `VibeProfile(50, 200)` pulse on increment/decrement (device only)
 - Delegate receives view via constructor; no `getCurrentView()` lookups
+
+## BLE Scanner Verified (2026-12-14, device only — sim BLE is mock)
+- START starts scan; device list shows name + RSSI; UP/DOWN page through devices
+- Lock-on: START on a device → `LOCKED` header, live RSSI/name for that device only; START again unlocks
+- Menu: Start Scan / Stop Scan / Lock Device / Unlock / Clear List
+- Test on physical epix2 with Bluetooth on and a nearby advertiser (phone/HR strap)

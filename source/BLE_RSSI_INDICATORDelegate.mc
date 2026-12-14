@@ -16,7 +16,7 @@ class BLE_RSSI_INDICATORDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() as Boolean {
-        _view.toggleScan();
+        _view.toggleLock();
         return true;
     }
 

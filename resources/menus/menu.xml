@@ -1,5 +1,7 @@
 <menu id="MainMenu" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <menu-item id="item_start_scan" label="@Strings.menu_label_start_scan" />
     <menu-item id="item_stop_scan" label="@Strings.menu_label_stop_scan" />
+    <menu-item id="item_lock" label="@Strings.menu_label_lock" />
+    <menu-item id="item_unlock" label="@Strings.menu_label_unlock" />
     <menu-item id="item_clear" label="@Strings.menu_label_clear" />
 </menu>

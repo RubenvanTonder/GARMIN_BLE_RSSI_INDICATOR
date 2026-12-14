@@ -291,19 +291,39 @@ progress = Math.min(1.0, Math.max(0.0, progress));
 
 ## Common UI Patterns for RSSI Indicator
 
-### Signal Strength Visualization
+### Signal Strength Visualization (verified on epix2)
+Never display raw RSSI — it jitters ±10 dBm between advertisements.
+Filter per device with an exponential moving average, then map to bars:
+
 ```monkeyc
-// Bar indicator
-var bars = Math.max(0, Math.min(4, (rssi + 100) / 10));  // -100 to -60 dBm
-for (i = 0; i < 4; i++) {
-    var color = (i < bars) ? Graphics.COLOR_GREEN : Graphics.COLOR_DARK_GRAY;
-    dc.fillRect(x + i*20, y, 15, 10 + i*5, color);
+// EMA filter: 70% history + 30% new sample (seed with first raw value)
+function filterRssi(previous as Number, raw as Number) as Number {
+    if (previous == 0) { return raw; }
+    return (previous * 7 + raw * 3) / 10;
 }
 
-// Circle indicator
-var radius = Math.max(10, Math.min(50, (rssi + 100) * 1.5));
-dc.drawCircle(centerX, centerY, radius, Graphics.COLOR_BLUE);
+// 5-bar level from filtered RSSI
+function barLevel(filtered as Number) as Number {
+    if (filtered >= -55) { return 5; }
+    else if (filtered >= -65) { return 4; }
+    else if (filtered >= -75) { return 3; }
+    else if (filtered >= -85) { return 2; }
+    else if (filtered >= -95) { return 1; }
+    return 0;
+}
+
+// Per-bar color: red -> orange -> yellow -> green (lit), dark gray (unlit)
+function barColor(level as Number) as Number {
+    if (level == 1) { return Graphics.COLOR_RED; }
+    else if (level == 2) { return Graphics.COLOR_ORANGE; }
+    else if (level == 3) { return Graphics.COLOR_YELLOW; }
+    else if (level >= 4) { return Graphics.COLOR_GREEN; }
+    return Graphics.COLOR_DK_GRAY;
+}
 ```
+Store one filtered value per device (parallel array to the `ScanResult`
+list); seed the locked-device filter from the browsed value on lock.
+See `drawBars()` / `filterRssi()` in `BLE_RSSI_INDICATORView`.
 
 ### Status Indicators
 ```monkeyc

@@ -144,6 +144,7 @@ Create new skill files as needed during development.
 
 ## Important Reminders
 - **ALWAYS PROMPT USER BEFORE ACTING** - This is a standing requirement
+- **UPDATE SKILLS AFTER EACH PROMPT** - After completing each user request, update `skills/*.md` (and this file's Version History) with any new verified patterns, API corrections, or workflow lessons from that prompt
 - **NEVER PUSH TO GIT WITHOUT ASKING USER IN CHAT** - Must get explicit confirmation before any `git push`
 - Edit `manifest.xml` only through VS Code commands ("Monkey C: Edit Application", etc.)
 - Keep `monkey.jungle` simple - it just references `manifest.xml`
@@ -159,3 +160,7 @@ Create new skill files as needed during development.
   - epix2 buttons: START=`onSelect`, UP-tap=`onPreviousPage`, UP-hold=`onMenu`, DOWN=`onNextPage`, BACK=`onBack`
   - Build/run via VS Code Monkey C tasks (signed `bin/*.prg`, key at `%APPDATA%\Garmin\developer_key`); simulator window position in `simulator.ini` (reset to 100,100 if off-screen)
   - Skills updated: ui-patterns, testing, ble-development, device-optimization
+- 2026-12-14: BLE scanner baseline verified on device (list + RSSI paging), then lock-on mode added:
+  - BLE API is `Toybox.BluetoothLowEnergy` (`setDelegate` in `onStart`, `setScanState(SCAN_STATE_SCANNING/OFF)`, `BleDelegate.onScanResults(Iterator)` → `ScanResult.getDeviceName()/getRssi()/isSameDevice()`); single shared view instance between App, BleDelegate, and BehaviorDelegate
+  - Lock-on: START toggles lock on browsed device; scanning continues but only matching advertisements update display (live RSSI/name); UP/DOWN browse only when unlocked
+  - Standing rule: update `skills/*.md` after each prompt
