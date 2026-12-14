@@ -3,7 +3,7 @@
 
     <string id="prompt">Click the menu button</string>
 
-    <string id="menu_label_increment">Increment</string>
-    <string id="menu_label_decrement">Decrement</string>
-    <string id="menu_label_reset">Reset</string>
+    <string id="menu_label_start_scan">Start Scan</string>
+    <string id="menu_label_stop_scan">Stop Scan</string>
+    <string id="menu_label_clear">Clear List</string>
 </strings>

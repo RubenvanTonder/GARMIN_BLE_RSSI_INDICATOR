@@ -12,12 +12,12 @@ class BLE_RSSI_INDICATORMenuDelegate extends WatchUi.MenuInputDelegate {
     }
 
     function onMenuItem(item as Symbol) as Void {
-        if (item == :item_increment) {
-            view.increment();
-        } else if (item == :item_decrement) {
-            view.decrement();
-        } else if (item == :item_reset) {
-            view.reset();
+        if (item == :item_start_scan) {
+            view.startScan();
+        } else if (item == :item_stop_scan) {
+            view.stopScan();
+        } else if (item == :item_clear) {
+            view.clearDevices();
         }
     }
 

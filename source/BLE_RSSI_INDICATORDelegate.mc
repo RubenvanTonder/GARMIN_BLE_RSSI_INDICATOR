@@ -16,12 +16,17 @@ class BLE_RSSI_INDICATORDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() as Boolean {
-        _view.increment();
+        _view.toggleScan();
         return true;
     }
 
     function onNextPage() as Boolean {
-        _view.decrement();
+        _view.nextResult();
+        return true;
+    }
+
+    function onPreviousPage() as Boolean {
+        _view.previousResult();
         return true;
     }
 

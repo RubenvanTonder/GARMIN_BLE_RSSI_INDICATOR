@@ -1,15 +1,19 @@
+import Toybox.BluetoothLowEnergy;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
-import Toybox.Attention;
 
 class BLE_RSSI_INDICATORView extends WatchUi.View {
 
-    var count = 0;
-    var lastAction = "Ready";
+    private var _devices as Array<BluetoothLowEnergy.ScanResult>;
+    private var _index as Number;
+    private var _scanning as Boolean;
 
     function initialize() {
         View.initialize();
+        _devices = [];
+        _index = 0;
+        _scanning = false;
     }
 
     // Load your resources here
@@ -31,58 +35,101 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
 
+        var header = _scanning ? "Scanning..." : "Stopped";
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(width / 2, height * 0.30, Graphics.FONT_LARGE,
-            "Count: " + count,
+        dc.drawText(width / 2, height * 0.18, Graphics.FONT_MEDIUM,
+            header + "  " + _devices.size(),
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        if (_devices.size() == 0) {
+            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(width / 2, height * 0.42, Graphics.FONT_SMALL,
+                "No devices yet",
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        } else {
+            var device = _devices[_index];
+            var name = device.getDeviceName();
+            if (name == null) {
+                name = "(unnamed)";
+            }
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(width / 2, height * 0.38, Graphics.FONT_SMALL,
+                name,
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(width / 2, height * 0.52, Graphics.FONT_MEDIUM,
+                device.getRssi() + " dBm",
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(width / 2, height * 0.64, Graphics.FONT_XTINY,
+                (_index + 1) + " / " + _devices.size(),
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(width / 2, height * 0.52, Graphics.FONT_SMALL,
-            lastAction,
+        dc.drawText(width / 2, height * 0.78, Graphics.FONT_XTINY,
+            "START: Scan  UP/DOWN: Browse",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        dc.drawText(width / 2, height * 0.72, Graphics.FONT_XTINY,
-            "START: +1  DOWN: -1",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        dc.drawText(width / 2, height * 0.82, Graphics.FONT_XTINY,
-            "UP-hold: Menu  BACK: Back",
+        dc.drawText(width / 2, height * 0.88, Graphics.FONT_XTINY,
+            "UP-hold: Menu",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     function onHide() as Void {
     }
 
-    function increment() as Void {
-        count++;
-        lastAction = "Incremented";
-        vibrateOnce();
-        WatchUi.requestUpdate();
-    }
-
-    function decrement() as Void {
-        count--;
-        lastAction = "Decremented";
-        vibrateOnce();
-        WatchUi.requestUpdate();
-    }
-
-    function vibrateOnce() as Void {
-        if (Attention has :vibrate) {
-            var vibeData = [
-                new Attention.VibeProfile(50, 200)
-            ];
-            Attention.vibrate(vibeData);
+    function addScanResult(result as BluetoothLowEnergy.ScanResult) as Void {
+        for (var i = 0; i < _devices.size(); i++) {
+            if (result.isSameDevice(_devices[i])) {
+                _devices[i] = result;
+                WatchUi.requestUpdate();
+                return;
+            }
         }
-    }   
-
-    function reset() as Void {
-        count = 0;
-        lastAction = "Reset";
+        _devices.add(result);
         WatchUi.requestUpdate();
     }
 
-    function getCount() as Number {
-        return count;
+    function nextResult() as Void {
+        if (_index < _devices.size() - 1) {
+            _index++;
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function previousResult() as Void {
+        if (_index > 0) {
+            _index--;
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function startScan() as Void {
+        BluetoothLowEnergy.setScanState(BluetoothLowEnergy.SCAN_STATE_SCANNING);
+        _scanning = true;
+        WatchUi.requestUpdate();
+    }
+
+    function stopScan() as Void {
+        BluetoothLowEnergy.setScanState(BluetoothLowEnergy.SCAN_STATE_OFF);
+        _scanning = false;
+        WatchUi.requestUpdate();
+    }
+
+    function toggleScan() as Void {
+        if (_scanning) {
+            stopScan();
+        } else {
+            startScan();
+        }
+    }
+
+    function clearDevices() as Void {
+        _devices = [];
+        _index = 0;
+        WatchUi.requestUpdate();
+    }
+
+    function isScanning() as Boolean {
+        return _scanning;
     }
 }
