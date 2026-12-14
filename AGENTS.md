@@ -144,6 +144,7 @@ Create new skill files as needed during development.
 
 ## Important Reminders
 - **ALWAYS PROMPT USER BEFORE ACTING** - This is a standing requirement
+- **NEVER PUSH TO GIT WITHOUT ASKING USER IN CHAT** - Must get explicit confirmation before any `git push`
 - Edit `manifest.xml` only through VS Code commands ("Monkey C: Edit Application", etc.)
 - Keep `monkey.jungle` simple - it just references `manifest.xml`
 - Test on actual epix gen 2 for BLE functionality
