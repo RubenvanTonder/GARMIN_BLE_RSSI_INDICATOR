@@ -205,3 +205,9 @@ Create new skill files as needed during development.
   - Expansion: products added — `epix2`, `epix2pro47mm`, `fr265`, `d2mach1` (all `round-416x416`, API 5.2, 60x60 launcher, identical logical size). Per-device builds: `bin\BLE_RSSI_INDICATOR_<device>.prg`. True-260x260 family (fenix7/fr955…, 40x40 launcher) documented but not added — see `device-optimization.md`
   - Correction recorded: epix2 panel is 416x416 (`compiler.json` resolution); 260x260 is the logical drawable size
   - Skills updated: ble-development (List Hygiene), device-optimization (expansion guide + spec correction)
+- 2026-12-15: Unnamed labels + dead-layout removal + per-device tasks + persisted lock (all targets build-verified):
+  - `displayName()` fallback: name → `svc:<first service UUID>` (try/catch guarded) → `app:<appearance>` → `(unnamed)`; beacons no longer all read "(unnamed)"
+  - Removed dead `MainLayout`/`monkey.png`: `onLayout` is now empty, `onUpdate` draws everything; PRG shrank 131708 → 118444 bytes
+  - `tasks.json`: added `Build epix2pro47mm` / `Build fr265` / `Build d2mach1` (same flags as Build Project, per-device output names)
+  - Persisted lock: identity key (`n:`/`s:`/`a:` derived — `ScanResult` has no address getter) saved via `Application.Storage` on lock, auto re-lock on match while unlocked, deleted on manual unlock. Note: persistence is `Toybox.Application.Storage`; `Toybox.Storage` does not exist (build error hit and fixed)
+  - Skills updated: ble-development (Unnamed Devices + Persisted Lock), device-optimization (build tasks), tasks-simulator (task inventory)

@@ -19,7 +19,8 @@ steps below in order instead.
 |---|---|---|
 | `Launch Simulator` | shell, background | Starts `simulator.exe`. No build, no app load. |
 | `Run App on Simulator (monkeydo)` | shell | Loads the built `.prg` into the already-running simulator. |
-| `Build Project` | shell, default build (`Ctrl+Shift+B`) | Compiles + signs to `bin\BLE_RSSI_INDICATOR.prg`. |
+| `Build Project` | shell, default build (`Ctrl+Shift+B`) | Compiles + signs to `bin\BLE_RSSI_INDICATOR.prg` (epix2). |
+| `Build epix2pro47mm` / `Build fr265` / `Build d2mach1` | shell | Per-device builds → `bin\BLE_RSSI_INDICATOR_<device>.prg`. Added 2026-12-15. |
 | `Clean Build` | shell | Deletes `bin\` recursively. |
 | `Deploy to Device` | shell | Copies `bin\BLE_RSSI_INDICATOR.prg` to `This PC\EPIX\Internal Storage\GARMIN\Apps\`. |
 

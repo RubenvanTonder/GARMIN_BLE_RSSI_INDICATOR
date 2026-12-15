@@ -1,3 +1,4 @@
+import Toybox.Application;
 import Toybox.Attention;
 import Toybox.BluetoothLowEnergy;
 import Toybox.Graphics;
@@ -22,6 +23,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
     private var _displayLevel as Number;
     private var _lockedLevel as Number;
     private var _lastAdvertisementAt as Number;
+    private var _savedLockKey as String?;
 
     function initialize() {
         View.initialize();
@@ -39,11 +41,12 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         _displayLevel = 0;
         _lockedLevel = 0;
         _lastAdvertisementAt = 0;
+        _savedLockKey = Application.Storage.getValue("lockedKey") as String?;
     }
 
-    // Load your resources here
+    // No XML layout: onUpdate() clears and draws everything itself.
+    // (MainLayout + monkey.png were dead weight — removed 2026-12-15.)
     function onLayout(dc as Dc) as Void {
-        setLayout(Rez.Layouts.MainLayout(dc));
     }
 
     // Called when this View is brought to the foreground. Restore
@@ -243,6 +246,10 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         if (name != null) {
             return name;
         }
+        var appearance = device.getAppearance();
+        if (appearance != 0) {
+            return "app:" + appearance;
+        }
         return "(unnamed)";
     }
 
@@ -281,6 +288,9 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
                     _lastSeen[i] = now;
                 }
                 sortDevicesByStrength();
+                if (maybeAutoLock(result)) {
+                    return;
+                }
                 WatchUi.requestUpdate();
                 return;
             }
@@ -293,6 +303,9 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         _sampleWindows.add([raw]);
         _lastSeen.add(now);
         sortDevicesByStrength();
+        if (maybeAutoLock(result)) {
+            return;
+        }
         WatchUi.requestUpdate();
     }
 
@@ -525,8 +538,48 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
             startScan();
         }
         _lockedLevel = barLevel(_lockedFilteredRssi);
+        _savedLockKey = lockKeyFor(_lockedDevice);
+        Application.Storage.setValue("lockedKey", _savedLockKey);
         startHaptics();
         WatchUi.requestUpdate();
+    }
+
+    // Stable identity for persistence. ScanResult has no address
+    // getter, so derive from name, else first service UUID, else
+    // appearance. Two distinct devices sharing all three would
+    // collide — acceptable for a single-user tracker.
+    function lockKeyFor(device as BluetoothLowEnergy.ScanResult) as String {
+        var name = device.getDeviceName();
+        if (name != null && name.length() > 0) {
+            return "n:" + name;
+        }
+        try {
+            var uuids = device.getServiceUuids();
+            var first = uuids.next();
+            if (first != null) {
+                return "s:" + first.toString();
+            }
+        } catch (e) {
+        }
+        return "a:" + device.getAppearance();
+    }
+
+    // Auto-lock when an advertisement matches the saved identity.
+    function maybeAutoLock(result as BluetoothLowEnergy.ScanResult) as Boolean {
+        if (_savedLockKey == null || _lockedDevice != null) {
+            return false;
+        }
+        if (lockKeyFor(result).equals(_savedLockKey)) {
+            for (var i = 0; i < _devices.size(); i++) {
+                if (_devices[i].isSameDevice(result)) {
+                    _index = i;
+                    break;
+                }
+            }
+            lockOnCurrent();
+            return true;
+        }
+        return false;
     }
 
     function unlock() as Void {
@@ -534,6 +587,8 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         _lockedFilteredRssi = 0;
         _lockedWindow = [];
         _lockedLevel = 0;
+        _savedLockKey = null;
+        Application.Storage.deleteValue("lockedKey");
         stopHaptics();
         WatchUi.requestUpdate();
     }

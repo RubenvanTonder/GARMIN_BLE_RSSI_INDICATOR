@@ -40,8 +40,11 @@ launcher: `venu2`, `venu2plus` (icon scales up).
 1. Add `<iq:product id="<deviceId>"/>` entries to `manifest.xml`
    (prefer VS Code "Monkey C: Edit Products"; manual addition works —
    verified 2026-12-15).
-2. Build per device (one `.prg` per target; the Build Project task
-   builds `epix2` only):
+2. Build per device (one `.prg` per target). VS Code tasks exist for
+   all four current targets: `Build Project` (epix2, default),
+   `Build epix2pro47mm`, `Build fr265`, `Build d2mach1` — each outputs
+   `bin\BLE_RSSI_INDICATOR_<deviceId>.prg` (epix2: `bin\BLE_RSSI_INDICATOR.prg`).
+   CLI equivalent:
    `monkeyc.bat -g -w -d <deviceId> -f monkey.jungle -o bin\BLE_RSSI_INDICATOR_<deviceId>.prg -y <developer_key>`
 3. Simulate each new device (`monkeydo.bat <prg> <deviceId>`) and check
    layout/icons; deploy per-device `.prg` to that watch.

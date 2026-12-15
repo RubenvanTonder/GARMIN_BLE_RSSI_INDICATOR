@@ -49,9 +49,22 @@ Dedupe/refresh by `isSameDevice()`; replace the stored result so RSSI stays live
 Many advertisers broadcast no name — `getDeviceName()` returns `null`
 (beacons, sensors advertising service data only). This is expected, not a
 bug. `ScanResult` has **no address getter**; distinguish unnamed devices
-with a fallback label: first service UUID via `getServiceUuids().next()`,
-else `getAppearance()`, else `(unnamed)`. See `displayName()` in
-`BLE_RSSI_INDICATORView`.
+with a fallback label: `getAppearance()` (`app:<n>`), else `(unnamed)`.
+See `displayName()` in `BLE_RSSI_INDICATORView`. (A service-UUID display
+fallback `svc:<uuid>` was tried 2026-12-15 and reverted the same day at
+user request — it broke something on device; do not re-add without
+device verification. The persisted lock key still uses the full UUID
+internally via `lockKeyFor()`.)
+
+### Persisted Lock (auto re-lock, 2026-12-15)
+On lock, an identity key is saved via `Application.Storage`
+(`Toybox.Application.Storage` — there is **no** `Toybox.Storage` module;
+importing it fails the build). Key derivation (`lockKeyFor()`): device
+name (`n:<name>`), else first service UUID (`s:<uuid>`), else appearance
+(`a:<n>`). On launch the key is read in `initialize()`; while unlocked,
+`maybeAutoLock()` locks automatically when an advertisement matches.
+Manual unlock deletes the key. Collision risk: two devices sharing
+name/UUID/appearance — acceptable for a single-user tracker.
 
 ### RSSI Filtering (verified, updated 2026-12-15)
 Raw `getRssi()` jitters between advertisements. Smooth per device with a
