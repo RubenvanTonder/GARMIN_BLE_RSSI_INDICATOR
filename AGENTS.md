@@ -183,3 +183,14 @@ Create new skill files as needed during development.
   - Filter: replaced 2-sample EMA `(prev*7+raw*3)/10` with median of last 5 raw samples per device (`pushSample()`/`medianOf()`); per-device windows in `_sampleWindows`, locked window copied on lock; median rejects single-sample spikes. Monkey C `Array.slice(start, end)` requires both args (zero-arg copy fails compile — hit and fixed)
   - SVG preview: `tools/Generate-UIPreview.ps1` mirrors `onUpdate()`/`drawBars()` (260x260 epix2) → `preview/*.svg` (empty-stopped, empty-scanning, browse-level0..5, locked-level0..5, menu) + `index.html`; re-run after UI changes; fonts approximate `FONT_*`, layout monkey bitmap noted not embedded; rendering verified in browser
   - Skills updated: ui-patterns (filter code + slice note), ble-development (RSSI Filtering rewritten), testing (Offline SVG UI Preview section)
+- 2026-12-15: 3-device sliding list + edge button icons (build + SVG verified, device feel unverified):
+  - Browsing shows 3 rows (name + dBm + mini bars); selected row highlighted, window slides by one at edges (`drawDeviceList()`); locked view unchanged (single device, large bars)
+  - Hint text removed; icons at physical edges via `Dc` primitives (`drawButtonIcons()`): START right-middle = play (stopped) / lock (scanning) / green unlock (locked); UP left-upper = up triangle, DOWN left-lower = down triangle
+  - Locked name moved to 30%, locked dBm (`FONT_LARGE`) to 44%; browse dBm `FONT_SMALL`
+  - Monkey C `Dc` coords must be integer `Number` — float expressions (`width * 0.14`) fail compile; use `(width * 14) / 100` (hit and fixed)
+  - SVG generator updated (browse-list state + icons); rendering verified in browser
+  - Skills updated: ui-patterns (3-Device Sliding List + Edge Button Icons), testing (SVG states)
+- 2026-12-15: START icon moved to top-right + recolored (build + SVG verified):
+  - Position x=82%, y=18% (was right-middle x=90%, y=50%); now a status indicator level with the header, no longer adjacent to the physical START button
+  - Colors: play green (`COLOR_GREEN`), lock red (`COLOR_RED`), unlock orange (`COLOR_ORANGE`); SVG mirror updated (`#00FF00`/`#FF0000`/`#FFA500`)
+  - Skills updated: ui-patterns (Edge Button Icons)

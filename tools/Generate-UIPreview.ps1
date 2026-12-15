@@ -9,10 +9,11 @@
     preview\index.html linking them all.
 
     States generated:
-      empty-stopped.svg      Stopped, no devices
-      empty-scanning.svg     Scanning..., no devices
-      browse-level0..5.svg   Browsing a device at each bar level
-      locked-level0..5.svg   Locked onto a device at each bar level
+      empty-stopped.svg      Stopped, no devices (play icon)
+      empty-scanning.svg     Scanning..., no devices (lock icon)
+      browse-list.svg        3-device sliding list, middle selected (lock icon)
+      browse-level0..5.svg   Browsing a device at each bar level (lock icon)
+      locked-level0..5.svg   Locked onto a device at each bar level (unlock icon)
       menu.svg               Main menu (5 items)
 
     Font sizes are approximations of the Monkey C FONT_* constants
@@ -33,17 +34,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# --- epix2 geometry (mirrors onUpdate / drawBars) -------------------------
+# --- epix2 geometry (mirrors onUpdate / drawBars / drawDeviceList) -------
 $W = 260
 $H = 260
 $CX = $W / 2
 $HeaderY = [int]($H * 0.18)
-$NameY = [int]($H * 0.38)
-$RssiY = [int]($H * 0.52)
+$NameY = [int]($H * 0.30)
+$RssiY = [int]($H * 0.44)
 $BarsY = [int](($H * 62) / 100)
 $SubY = [int]($H * 0.70)
-$Hint1Y = [int]($H * 0.78)
-$Hint2Y = [int]($H * 0.88)
+$RowY0 = [int](($H * 34) / 100)
+$RowH = [int](($H * 15) / 100)
+$CountY = [int]($H * 0.82)
 
 $BarWidth = 18
 $BarGap = 6
@@ -81,6 +83,44 @@ function New-Bars {
     return ($parts -join "`n")
 }
 
+function New-MiniBars {
+    param([int]$Cx, [int]$Cy, [int]$Level)
+    $barW = 7; $gap = 3
+    $total = 5 * $barW + 4 * $gap
+    $startX = $Cx - [int]($total / 2)
+    $parts = @()
+    for ($i = 0; $i -lt 5; $i++) {
+        $fill = if (($i + 1) -le $Level) { $BarColors[$i] } else { $Unlit }
+        $h = 5 + $i * 2
+        $parts += ('<rect x="{0}" y="{1}" width="{2}" height="{3}" fill="{4}"/>' -f ($startX + $i * ($barW + $gap)), ($Cy - $h), $barW, $h, $fill)
+    }
+    return ($parts -join "`n")
+}
+
+function New-ButtonIcons {
+    param([string]$StartIcon)  # play | lock | unlock
+    $parts = @()
+    # UP arrow (left-upper), DOWN arrow (left-lower)
+    $ux = [int]($W * 0.10); $uy = [int]($H * 0.34)
+    $parts += ('<polygon points="{0},{1} {2},{3} {4},{5}" fill="#FFFFFF"/>' -f $ux, ($uy - 9), ($ux - 9), ($uy + 5), ($ux + 9), ($uy + 5))
+    $dy = [int]($H * 0.66)
+    $parts += ('<polygon points="{0},{1} {2},{3} {4},{5}" fill="#FFFFFF"/>' -f $ux, ($dy + 9), ($ux - 9), ($dy - 5), ($ux + 9), ($dy - 5))
+    # START icon (top-right status indicator)
+    $ix = [int]($W * 0.82); $cy = [int]($H * 0.18)
+    if ($StartIcon -eq 'play') {
+        $parts += ('<polygon points="{0},{1} {2},{3} {4},{5}" fill="#00FF00"/>' -f ($ix - 7), ($cy - 10), ($ix - 7), ($cy + 10), ($ix + 10), $cy)
+    } elseif ($StartIcon -eq 'lock') {
+        $parts += ('<rect x="{0}" y="{1}" width="16" height="12" fill="#FF0000"/>' -f ($ix - 8), ($cy - 3))
+        $parts += ('<path d="M {0} {1} A 8 8 0 0 1 {2} {1}" fill="none" stroke="#FF0000" stroke-width="2"/>' -f ($ix - 8), ($cy - 3), ($ix + 8))
+        $parts += ('<circle cx="{0}" cy="{1}" r="3" fill="#000000"/>' -f $ix, ($cy + 3))
+    } else {
+        $parts += ('<rect x="{0}" y="{1}" width="16" height="12" fill="#FFA500"/>' -f ($ix - 8), ($cy - 3))
+        $parts += ('<path d="M {0} {1} A 8 8 0 0 1 {2} {3}" fill="none" stroke="#FFA500" stroke-width="2"/>' -f ($ix - 8), ($cy - 3), ($ix + 3), ($cy - 9))
+        $parts += ('<circle cx="{0}" cy="{1}" r="3" fill="#000000"/>' -f $ix, ($cy + 3))
+    }
+    return ($parts -join "`n")
+}
+
 function New-WatchSvg {
     param([string]$Title, [string]$Body)
     return @"
@@ -99,9 +139,10 @@ function New-MainView {
         [string]$Name,            # device name or $null
         [int]$Rssi,               # filtered dBm (ignored when $Name is $null)
         [int]$Level,              # bar level 0..5 (ignored when $Name is $null)
-        [string]$Sub,             # "Tracking device..." or "1 / 3" or $null
+        [string]$Sub,             # "Tracking device..." or $null
         [bool]$Locked,
-        [bool]$Empty
+        [bool]$Empty,
+        [string]$StartIcon        # play | lock | unlock
     )
     $b = @()
     $b += New-Text $CX $HeaderY $FontTiny '#FFFFFF' $Header
@@ -114,17 +155,40 @@ function New-MainView {
         $b += New-Text $CX $SubY $FontXtiny '#AAAAAA' $Sub
     } else {
         $b += New-Text $CX $NameY $FontSmall '#FFFFFF' $Name
-        $b += New-Text $CX $RssiY $FontMedium '#FFFFFF' "$Rssi dBm"
+        $b += New-Text $CX ([int]($H * 0.42)) $FontSmall '#FFFFFF' "$Rssi dBm"
         $b += New-Bars $Level
         $b += New-Text $CX $SubY $FontXtiny '#AAAAAA' $Sub
     }
-    if ($Locked) {
-        $b += New-Text $CX $Hint1Y $FontXtiny '#AAAAAA' 'START: Unlock'
-    } else {
-        $b += New-Text $CX $Hint1Y $FontXtiny '#AAAAAA' 'START: Lock  UP/DOWN: Browse'
-    }
-    $b += New-Text $CX $Hint2Y $FontXtiny '#AAAAAA' 'UP-hold: Menu'
+    $b += New-ButtonIcons $StartIcon
     return New-WatchSvg "BLE_RSSI_INDICATOR - $Header" ($b -join "`n")
+}
+
+function New-ListView {
+    # 3-row sliding list, middle row selected. Devices: HR-Strap (-58, lvl5),
+    # Beacon-A (-70, lvl3, selected), Temp-Sensor (-85, lvl1).
+    $b = @()
+    $b += New-Text $CX $HeaderY $FontTiny '#FFFFFF' 'Scanning...  5'
+    $rows = @(
+        @{ Name = 'HR-Strap';    Rssi = -58; Level = 5; Selected = $false },
+        @{ Name = 'Beacon-A';    Rssi = -70; Level = 3; Selected = $true },
+        @{ Name = 'Temp-Sensor'; Rssi = -85; Level = 1; Selected = $false }
+    )
+    for ($r = 0; $r -lt $rows.Count; $r++) {
+        $row = $rows[$r]
+        $y = $RowY0 + $r * $RowH
+        if ($row.Selected) {
+            $b += ('<rect x="{0}" y="{1}" width="{2}" height="{3}" fill="#005500"/>' -f [int]($W * 0.14), ($y - [int]($RowH / 2) + 2), [int]($W * 0.72), ($RowH - 4))
+            $color = '#FFFFFF'
+        } else {
+            $color = '#AAAAAA'
+        }
+        $b += New-Text $CX ($y - 8) $FontXtiny $color $row.Name
+        $b += New-Text $CX ($y + 10) $FontXtiny $color "$($row.Rssi) dBm"
+        $b += New-MiniBars ([int]($W * 0.78)) ($y + 2) $row.Level
+    }
+    $b += New-Text $CX $CountY $FontXtiny '#AAAAAA' '3 / 5'
+    $b += New-ButtonIcons 'lock'
+    return New-WatchSvg 'BLE_RSSI_INDICATOR - Device list' ($b -join "`n")
 }
 
 function New-MenuSvg {
@@ -145,14 +209,15 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $files = [ordered]@{}
 
-$files['empty-stopped.svg'] = New-MainView -Header 'Stopped  0' -Name $null -Rssi 0 -Level 0 -Sub $null -Locked $false -Empty $true
-$files['empty-scanning.svg'] = New-MainView -Header 'Scanning...  0' -Name $null -Rssi 0 -Level 0 -Sub $null -Locked $false -Empty $true
+$files['empty-stopped.svg'] = New-MainView -Header 'Stopped  0' -Name $null -Rssi 0 -Level 0 -Sub $null -Locked $false -Empty $true -StartIcon 'play'
+$files['empty-scanning.svg'] = New-MainView -Header 'Scanning...  0' -Name $null -Rssi 0 -Level 0 -Sub $null -Locked $false -Empty $true -StartIcon 'lock'
+$files['browse-list.svg'] = New-ListView
 
 # Representative filtered RSSI per level (rising thresholds: 1:-90 2:-80 3:-72 4:-67 5:-62)
 $levelRssi = @{ 0 = -95; 1 = -85; 2 = -76; 3 = -70; 4 = -65; 5 = -58 }
 for ($lvl = 0; $lvl -le 5; $lvl++) {
-    $files["browse-level$lvl.svg"] = New-MainView -Header 'Scanning...  3' -Name 'HR-Strap' -Rssi $levelRssi[$lvl] -Level $lvl -Sub '2 / 3' -Locked $false -Empty $false
-    $files["locked-level$lvl.svg"] = New-MainView -Header 'LOCKED  3' -Name 'HR-Strap' -Rssi $levelRssi[$lvl] -Level $lvl -Sub 'Tracking device...' -Locked $true -Empty $false
+    $files["browse-level$lvl.svg"] = New-MainView -Header 'Scanning...  3' -Name 'HR-Strap' -Rssi $levelRssi[$lvl] -Level $lvl -Sub '2 / 3' -Locked $false -Empty $false -StartIcon 'lock'
+    $files["locked-level$lvl.svg"] = New-MainView -Header 'LOCKED  3' -Name 'HR-Strap' -Rssi $levelRssi[$lvl] -Level $lvl -Sub 'Tracking device...' -Locked $true -Empty $false -StartIcon 'unlock'
 }
 
 $files['menu.svg'] = New-MenuSvg

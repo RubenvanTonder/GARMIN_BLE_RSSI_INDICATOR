@@ -402,6 +402,33 @@ level. Seed `_lockedLevel = barLevel(_lockedFilteredRssi)` in
 2026-12-15; threshold-flutter behaviour is device-only verification
 (simulator BLE is mock).
 
+### 3-Device Sliding List + Edge Button Icons (2026-12-15)
+Browsing shows a sliding window of 3 rows (name + dBm + mini bars each);
+the selected row (`_index`) is highlighted with a dark-green fill and the
+window slides by one when the selection reaches an edge, swapping in the
+next device. `drawDeviceList()` computes `start = clamp(_index - 1, 0,
+count - 3)`; rows start at 34% height, 15% apart. Mini bars
+(`drawMiniBars()`) use the pure `barLevel()` mapping (no hysteresis
+state) at 7px wide bars. Locked view is unchanged (single device, large
+bars via `drawBars()` with hysteresis).
+
+Button affordances are drawn at the physical edges with `Dc` primitives
+(`drawButtonIcons()`), replacing the old bottom hint-text lines:
+- START state icon (top-right status indicator, x=82%, y=18% — moved
+  from right-middle 2026-12-15, no longer adjacent to the physical
+  START button): green play triangle when stopped, red closed lock
+  (body + full arc shackle) when scanning, orange open lock (partial
+  arc) when locked.
+- UP (left-upper, x=10%, y=34%): up triangle. DOWN (left-lower, y=66%):
+  down triangle.
+- Locked name at 30% height, locked dBm (`FONT_LARGE`) at 44%; browse
+  dBm is `FONT_SMALL`.
+
+**Monkey C coordinate rule (hit 2026-12-15):** `Dc` drawing methods take
+integer `Number` coordinates. Float expressions like `width * 0.14` fail
+to compile ("Invalid '$.Toybox.Lang.Float' passed as parameter of type
+'$.Toybox.Lang.Number'"). Use integer math: `(width * 14) / 100`.
+
 ### Status Indicators
 ```monkeyc
 // Scanning animation

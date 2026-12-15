@@ -67,10 +67,10 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
 
         if (_lockedDevice != null) {
             dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(width / 2, height * 0.38, Graphics.FONT_SMALL,
+            dc.drawText(width / 2, height * 0.30, Graphics.FONT_SMALL,
                 displayName(_lockedDevice),
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            dc.drawText(width / 2, height * 0.52, Graphics.FONT_LARGE,
+            dc.drawText(width / 2, height * 0.44, Graphics.FONT_LARGE,
                 _lockedFilteredRssi + " dBm",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             drawBars(dc, width, (height * 62) / 100, _lockedFilteredRssi, true);
@@ -84,44 +84,142 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
                 "No devices yet",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         } else {
-            if (_index >= _devices.size()) {
-                _index = _devices.size() - 1;
-            }
-            if (_index < 0) {
-                _index = 0;
-            }
-            var device = _devices[_index];
-            var filtered = device.getRssi();
-            if (_index < _filteredRssi.size()) {
-                filtered = _filteredRssi[_index];
-            }
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(width / 2, height * 0.38, Graphics.FONT_SMALL,
-                displayName(device),
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            dc.drawText(width / 2, height * 0.52, Graphics.FONT_MEDIUM,
-                filtered + " dBm",
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            drawBars(dc, width, (height * 62) / 100, filtered, false);
-            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(width / 2, height * 0.70, Graphics.FONT_XTINY,
-                (_index + 1) + " / " + _devices.size(),
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            drawDeviceList(dc, width, height);
         }
 
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        if (_lockedDevice != null) {
-            dc.drawText(width / 2, height * 0.78, Graphics.FONT_XTINY,
-                "START: Unlock",
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        } else {
-            dc.drawText(width / 2, height * 0.78, Graphics.FONT_XTINY,
-                "START: Lock  UP/DOWN: Browse",
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawButtonIcons(dc, width, height);
+    }
+
+    // Sliding 3-row window over the device list. The selected row
+    // (_index) is highlighted; the window slides by one when the
+    // selection reaches an edge, swapping in the next device.
+    function drawDeviceList(dc as Dc, width as Number, height as Number) as Void {
+        if (_index >= _devices.size()) {
+            _index = _devices.size() - 1;
         }
-        dc.drawText(width / 2, height * 0.88, Graphics.FONT_XTINY,
-            "UP-hold: Menu",
+        if (_index < 0) {
+            _index = 0;
+        }
+        var count = _devices.size();
+        var start = _index - 1;
+        if (start < 0) {
+            start = 0;
+        }
+        if (start + 3 > count) {
+            start = count - 3;
+        }
+        if (start < 0) {
+            start = 0;
+        }
+        var rows = count - start;
+        if (rows > 3) {
+            rows = 3;
+        }
+        var rowY0 = (height * 34) / 100;
+        var rowH = (height * 15) / 100;
+        for (var r = 0; r < rows; r++) {
+            var i = start + r;
+            var y = rowY0 + r * rowH;
+            var selected = (i == _index);
+            var device = _devices[i];
+            var filtered = device.getRssi();
+            if (i < _filteredRssi.size()) {
+                filtered = _filteredRssi[i];
+            }
+            if (selected) {
+                dc.setColor(Graphics.COLOR_DK_GREEN, Graphics.COLOR_TRANSPARENT);
+                dc.fillRectangle((width * 14) / 100, y - rowH / 2 + 2, (width * 72) / 100, rowH - 4);
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            } else {
+                dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            }
+            dc.drawText(width / 2, y - 8, Graphics.FONT_XTINY,
+                displayName(device),
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(width / 2, y + 10, Graphics.FONT_XTINY,
+                filtered + " dBm",
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            drawMiniBars(dc, (width * 78) / 100, y + 2, filtered);
+        }
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(width / 2, height * 0.82, Graphics.FONT_XTINY,
+            (_index + 1) + " / " + count,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // Compact 5-bar indicator for list rows (no hysteresis state;
+    // uses the pure barLevel mapping).
+    function drawMiniBars(dc as Dc, cx as Number, cy as Number, filtered as Number) as Void {
+        var level = barLevel(filtered);
+        var barW = 7;
+        var gap = 3;
+        var total = 5 * barW + 4 * gap;
+        var startX = cx - total / 2;
+        for (var i = 0; i < 5; i++) {
+            var h = 5 + i * 2;
+            if (i + 1 <= level) {
+                dc.setColor(barColor(i + 1), Graphics.COLOR_TRANSPARENT);
+            } else {
+                dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+            }
+            dc.fillRectangle(startX + i * (barW + gap), cy - h, barW, h);
+        }
+    }
+
+    // Icons at the physical button edges (epix2: UP left-upper, DOWN
+    // left-lower). START state icon sits top-right as a status indicator:
+    // green play when stopped, red lock when scanning, orange unlock
+    // when locked. UP/DOWN show arrows. Replaces the old hint text lines.
+    function drawButtonIcons(dc as Dc, width as Number, height as Number) as Void {
+        drawArrow(dc, (width * 10) / 100, (height * 34) / 100, true, Graphics.COLOR_WHITE);
+        drawArrow(dc, (width * 10) / 100, (height * 66) / 100, false, Graphics.COLOR_WHITE);
+        var ix = (width * 82) / 100;
+        var iy = (height * 18) / 100;
+        if (_lockedDevice != null) {
+            drawUnlockIcon(dc, ix, iy, Graphics.COLOR_ORANGE);
+        } else if (_scanning) {
+            drawLockIcon(dc, ix, iy, Graphics.COLOR_RED);
+        } else {
+            drawPlayIcon(dc, ix, iy, Graphics.COLOR_GREEN);
+        }
+    }
+
+    function drawArrow(dc as Dc, cx as Number, cy as Number, up as Boolean, color as Number) as Void {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        var s = 9;
+        var dy = (s * 6) / 10;
+        if (up) {
+            dc.fillPolygon([[cx, cy - s], [cx - s, cy + dy], [cx + s, cy + dy]]);
+        } else {
+            dc.fillPolygon([[cx, cy + s], [cx - s, cy - dy], [cx + s, cy - dy]]);
+        }
+    }
+
+    function drawPlayIcon(dc as Dc, cx as Number, cy as Number, color as Number) as Void {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        var s = 10;
+        var dx = (s * 7) / 10;
+        dc.fillPolygon([[cx - dx, cy - s], [cx - dx, cy + s], [cx + s, cy]]);
+    }
+
+    function drawLockIcon(dc as Dc, cx as Number, cy as Number, color as Number) as Void {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        var w = 16;
+        var h = 12;
+        dc.fillRectangle(cx - w / 2, cy - h / 2 + 3, w, h);
+        dc.drawArc(cx, cy - h / 2 + 3, w / 2, Graphics.ARC_CLOCKWISE, 180, 360);
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx, cy + 3, 3);
+    }
+
+    function drawUnlockIcon(dc as Dc, cx as Number, cy as Number, color as Number) as Void {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        var w = 16;
+        var h = 12;
+        dc.fillRectangle(cx - w / 2, cy - h / 2 + 3, w, h);
+        dc.drawArc(cx, cy - h / 2 + 3, w / 2, Graphics.ARC_CLOCKWISE, 180, 300);
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx, cy + 3, 3);
     }
 
     function onHide() as Void {

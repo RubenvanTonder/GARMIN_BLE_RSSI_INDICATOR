@@ -4,6 +4,9 @@
   <circle cx="130" cy="130" r="129" fill="none" stroke="#333333" stroke-width="2"/>
 <text x="130" y="47" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Scanning...  0</text>
 <text x="130" y="109" font-family="Segoe UI, Arial, sans-serif" font-size="20" fill="#AAAAAA" text-anchor="middle" dominant-baseline="central">No devices yet</text>
-<text x="130" y="203" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#AAAAAA" text-anchor="middle" dominant-baseline="central">START: Lock  UP/DOWN: Browse</text>
-<text x="130" y="229" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#AAAAAA" text-anchor="middle" dominant-baseline="central">UP-hold: Menu</text>
+<polygon points="26,79 17,93 35,93" fill="#FFFFFF"/>
+<polygon points="26,181 17,167 35,167" fill="#FFFFFF"/>
+<rect x="205" y="44" width="16" height="12" fill="#FF0000"/>
+<path d="M 205 44 A 8 8 0 0 1 221 44" fill="none" stroke="#FF0000" stroke-width="2"/>
+<circle cx="213" cy="50" r="3" fill="#000000"/>
 </svg>

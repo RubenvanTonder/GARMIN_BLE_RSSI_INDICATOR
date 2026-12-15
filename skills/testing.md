@@ -250,14 +250,16 @@ Counter app confirmed working on device + simulator:
 
 ## Offline SVG UI Preview (2026-12-15)
 Review every screen without starting the simulator:
-`tools/Generate-UIPreview.ps1` mirrors `onUpdate()` / `drawBars()`
-geometry (260x260 round epix2) and writes `preview\*.svg` plus
-`preview\index.html`. States: `empty-stopped`, `empty-scanning`,
-`browse-level0..5`, `locked-level0..5`, `menu`. Re-run the script after
-any UI change (geometry, colors, strings, bar thresholds). Font sizes
+`tools/Generate-UIPreview.ps1` mirrors `onUpdate()` / `drawBars()` /
+`drawDeviceList()` / `drawButtonIcons()` geometry (260x260 round epix2)
+and writes `preview\*.svg` plus `preview\index.html`. States:
+`empty-stopped` (play icon), `empty-scanning` (lock icon),
+`browse-list` (3-row sliding list, middle selected), `browse-level0..5`,
+`locked-level0..5` (unlock icon), `menu`. Re-run the script after any UI
+change (geometry, colors, strings, bar thresholds). Font sizes
 approximate the Monkey C `FONT_*` constants; the layout monkey bitmap
-is noted, not embedded. Verified rendering 2026-12-15 (locked-level5,
-empty-stopped, menu spot-checked in browser).
+is noted, not embedded. Verified rendering 2026-12-15 (browse-list,
+locked-level5, empty-stopped, menu spot-checked in browser).
 
 ## Tasks & Simulator Simulation (2026-12-15)
 Full procedure in `tasks-simulator.md`. Summary of verified facts:
