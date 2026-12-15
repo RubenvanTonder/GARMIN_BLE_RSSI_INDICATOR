@@ -317,10 +317,29 @@ Never display raw RSSI — it jitters ±10 dBm between advertisements.
 Filter per device with an exponential moving average, then map to bars:
 
 ```monkeyc
-// EMA filter: 70% history + 30% new sample (seed with first raw value)
-function filterRssi(previous as Number, raw as Number) as Number {
-    if (previous == 0) { return raw; }
-    return (previous * 7 + raw * 3) / 10;
+// Median-of-5 filter (replaced the 2-sample EMA on 2026-12-15).
+// Keep the last 5 raw samples per device; the median rejects
+// single-sample spikes that a mean/EMA absorbs. Window mutates in
+// place (oldest dropped once full); returns the raw sample while
+// the window is still filling (median of 1..4 samples).
+function pushSample(window as Array<Number>, raw as Number) as Number {
+    window.add(raw);
+    while (window.size() > 5) { window.remove(window[0]); }
+    return medianOf(window);
+}
+
+function medianOf(window as Array<Number>) as Number {
+    var sorted = window.slice(0, window.size());  // slice REQUIRES (start, end)
+    var n = sorted.size();
+    for (var i = 0; i < n; i++) {
+        for (var j = i + 1; j < n; j++) {
+            if (sorted[j] < sorted[i]) {
+                var tmp = sorted[i]; sorted[i] = sorted[j]; sorted[j] = tmp;
+            }
+        }
+    }
+    if (n % 2 == 1) { return sorted[n / 2]; }
+    return (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
 }
 
 // 5-bar level from filtered RSSI. dB is logarithmic (10 dB = 10x power),
@@ -368,8 +387,12 @@ function barColor(level as Number) as Number {
 }
 ```
 Store one filtered value per device (parallel array to the `ScanResult`
-list); seed the locked-device filter from the browsed value on lock.
-See `drawBars()` / `filterRssi()` in `BLE_RSSI_INDICATORView`.
+list) plus one sample window per device (`_sampleWindows`, parallel to
+`_devices`); seed the locked window by copying the browsed device's
+window on lock (`_lockedWindow`), so filtering continues seamlessly.
+See `drawBars()` / `pushSample()` / `medianOf()` in
+`BLE_RSSI_INDICATORView`. Note: Monkey C `Array.slice(start, end)`
+requires both arguments — a zero-argument copy call fails to compile.
 
 Hysteresis state: `_displayLevel` (browsing) and `_lockedLevel` (locked)
 are separate — `drawBars(..., locked)` updates the matching one, and the

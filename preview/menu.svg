@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="520" viewBox="0 0 260 260">
+  <title>BLE_RSSI_INDICATOR - Menu</title>
+  <circle cx="130" cy="130" r="129" fill="#000000"/>
+  <circle cx="130" cy="130" r="129" fill="none" stroke="#333333" stroke-width="2"/>
+<text x="130" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">BLE_RSSI_INDICATOR</text>
+<rect x="30" y="63" width="200" height="30" fill="#1A1A1A" stroke="#333333"/>
+<text x="130" y="78" font-family="Segoe UI, Arial, sans-serif" font-size="20" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Start Scan</text>
+<rect x="30" y="99" width="200" height="30" fill="#1A1A1A" stroke="#333333"/>
+<text x="130" y="114" font-family="Segoe UI, Arial, sans-serif" font-size="20" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Stop Scan</text>
+<rect x="30" y="135" width="200" height="30" fill="#1A1A1A" stroke="#333333"/>
+<text x="130" y="150" font-family="Segoe UI, Arial, sans-serif" font-size="20" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Lock Device</text>
+<rect x="30" y="171" width="200" height="30" fill="#1A1A1A" stroke="#333333"/>
+<text x="130" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="20" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Unlock</text>
+<rect x="30" y="207" width="200" height="30" fill="#1A1A1A" stroke="#333333"/>
+<text x="130" y="222" font-family="Segoe UI, Arial, sans-serif" font-size="20" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Clear List</text>
+</svg>

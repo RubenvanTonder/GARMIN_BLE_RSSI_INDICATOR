@@ -179,3 +179,7 @@ Create new skill files as needed during development.
   - dB is logarithmic (10 dB = 10x power) — equal dB steps compress the strong end. Rising thresholds now 1:-90, 2:-80, 3:-72, 4:-67, 5:-62 dBm (gaps 10/8/5/5 dB, user-specified)
   - `stableBarLevel(filtered, previous)`: rise immediately at threshold, fall only below threshold - 3 dB; separate `_displayLevel`/`_lockedLevel` state shared by bars and haptic cadence; seeded with `barLevel()` on lock, reset on unlock/clear
   - Skills updated: ui-patterns (Signal Strength Visualization + haptic level refs corrected), ble-development (Bar Level section)
+- 2026-12-15: Median-of-5 RSSI filter + offline SVG UI preview generator:
+  - Filter: replaced 2-sample EMA `(prev*7+raw*3)/10` with median of last 5 raw samples per device (`pushSample()`/`medianOf()`); per-device windows in `_sampleWindows`, locked window copied on lock; median rejects single-sample spikes. Monkey C `Array.slice(start, end)` requires both args (zero-arg copy fails compile — hit and fixed)
+  - SVG preview: `tools/Generate-UIPreview.ps1` mirrors `onUpdate()`/`drawBars()` (260x260 epix2) → `preview/*.svg` (empty-stopped, empty-scanning, browse-level0..5, locked-level0..5, menu) + `index.html`; re-run after UI changes; fonts approximate `FONT_*`, layout monkey bitmap noted not embedded; rendering verified in browser
+  - Skills updated: ui-patterns (filter code + slice note), ble-development (RSSI Filtering rewritten), testing (Offline SVG UI Preview section)

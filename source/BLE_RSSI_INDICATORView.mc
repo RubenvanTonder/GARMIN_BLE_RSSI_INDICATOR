@@ -9,10 +9,12 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
 
     private var _devices as Array<BluetoothLowEnergy.ScanResult>;
     private var _filteredRssi as Array<Number>;
+    private var _sampleWindows as Array<Array<Number>>;
     private var _index as Number;
     private var _scanning as Boolean;
     private var _lockedDevice as BluetoothLowEnergy.ScanResult?;
     private var _lockedFilteredRssi as Number;
+    private var _lockedWindow as Array<Number>;
     private var _hapticTimer as Timer.Timer?;
     private var _hapticIntervalMs as Number;
     private var _displayLevel as Number;
@@ -22,10 +24,12 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         View.initialize();
         _devices = [];
         _filteredRssi = [];
+        _sampleWindows = [];
         _index = 0;
         _scanning = false;
         _lockedDevice = null;
         _lockedFilteredRssi = 0;
+        _lockedWindow = [];
         _hapticTimer = null;
         _hapticIntervalMs = 0;
         _displayLevel = 0;
@@ -137,7 +141,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         if (_lockedDevice != null) {
             if (result.isSameDevice(_lockedDevice)) {
                 _lockedDevice = result;
-                _lockedFilteredRssi = filterRssi(_lockedFilteredRssi, raw);
+                _lockedFilteredRssi = pushSample(_lockedWindow, raw);
                 for (var i = 0; i < _devices.size(); i++) {
                     if (result.isSameDevice(_devices[i])) {
                         _devices[i] = result;
@@ -152,8 +156,8 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         for (var i = 0; i < _devices.size(); i++) {
             if (result.isSameDevice(_devices[i])) {
                 _devices[i] = result;
-                if (i < _filteredRssi.size()) {
-                    _filteredRssi[i] = filterRssi(_filteredRssi[i], raw);
+                if (i < _sampleWindows.size()) {
+                    _filteredRssi[i] = pushSample(_sampleWindows[i], raw);
                 } else {
                     _filteredRssi.add(raw);
                 }
@@ -166,14 +170,38 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         }
         _devices.add(result);
         _filteredRssi.add(raw);
+        _sampleWindows.add([raw]);
         WatchUi.requestUpdate();
     }
 
-    function filterRssi(previous as Number, raw as Number) as Number {
-        if (previous == 0) {
-            return raw;
+    // Median of the last 5 raw samples. Rejects single-sample spikes
+    // that a mean/EMA would absorb. Window is mutated in place
+    // (oldest sample dropped once full); returns the median, or the
+    // raw sample itself while the window is still filling.
+    function pushSample(window as Array<Number>, raw as Number) as Number {
+        window.add(raw);
+        while (window.size() > 5) {
+            window.remove(window[0]);
         }
-        return (previous * 7 + raw * 3) / 10;
+        return medianOf(window);
+    }
+
+    function medianOf(window as Array<Number>) as Number {
+        var sorted = window.slice(0, window.size());
+        var n = sorted.size();
+        for (var i = 0; i < n; i++) {
+            for (var j = i + 1; j < n; j++) {
+                if (sorted[j] < sorted[i]) {
+                    var tmp = sorted[i];
+                    sorted[i] = sorted[j];
+                    sorted[j] = tmp;
+                }
+            }
+        }
+        if (n % 2 == 1) {
+            return sorted[n / 2];
+        }
+        return (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
     }
 
     // Rising thresholds in dBm for levels 1..5. dB is logarithmic
@@ -280,6 +308,11 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         if (_index < _filteredRssi.size()) {
             _lockedFilteredRssi = _filteredRssi[_index];
         }
+        if (_index < _sampleWindows.size()) {
+            _lockedWindow = _sampleWindows[_index].slice(0, _sampleWindows[_index].size());
+        } else {
+            _lockedWindow = [_lockedFilteredRssi];
+        }
         if (!_scanning) {
             startScan();
         }
@@ -291,6 +324,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
     function unlock() as Void {
         _lockedDevice = null;
         _lockedFilteredRssi = 0;
+        _lockedWindow = [];
         _lockedLevel = 0;
         stopHaptics();
         WatchUi.requestUpdate();
@@ -347,9 +381,11 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
     function clearDevices() as Void {
         _devices = [];
         _filteredRssi = [];
+        _sampleWindows = [];
         _index = 0;
         _lockedDevice = null;
         _lockedFilteredRssi = 0;
+        _lockedWindow = [];
         _lockedLevel = 0;
         stopHaptics();
         WatchUi.requestUpdate();

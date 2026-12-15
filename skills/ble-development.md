@@ -53,14 +53,18 @@ with a fallback label: first service UUID via `getServiceUuids().next()`,
 else `getAppearance()`, else `(unnamed)`. See `displayName()` in
 `BLE_RSSI_INDICATORView`.
 
-### RSSI Filtering (verified)
-Raw `getRssi()` jitters between advertisements. Smooth per device with an
-EMA (`filtered = (prev*7 + raw*3)/10`, seeded with the first raw sample)
-and drive both the numeric readout and the 5-bar indicator from the
-filtered value. Keep a parallel filtered array aligned with the device
-list; seed the locked filter from the browsed value on lock. See
-`filterRssi()` / `barLevel()` in `BLE_RSSI_INDICATORView` and
-`ui-patterns.md` Signal Strength Visualization.
+### RSSI Filtering (verified, updated 2026-12-15)
+Raw `getRssi()` jitters between advertisements. Smooth per device with a
+**median of the last 5 raw samples** (`pushSample()` / `medianOf()` in
+`BLE_RSSI_INDICATORView`): the median rejects single-sample spikes that a
+mean or EMA absorbs. This replaced the earlier 2-sample EMA
+(`(prev*7 + raw*3)/10`) on 2026-12-15. Keep a parallel filtered array
+aligned with the device list plus one sample window per device
+(`_sampleWindows`); copy the browsed device's window into `_lockedWindow`
+on lock so filtering continues seamlessly. Drive both the numeric
+readout and the 5-bar indicator from the filtered value. See
+`ui-patterns.md` Signal Strength Visualization for the code. Note:
+Monkey C `Array.slice(start, end)` requires both arguments.
 
 ### Bar Level: Non-Linear dB Thresholds + Hysteresis (2026-12-15)
 dB is logarithmic (10 dB = 10× power), so equal dB steps compress the
