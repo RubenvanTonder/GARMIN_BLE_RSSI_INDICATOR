@@ -151,3 +151,17 @@ function onDescriptorWrite(descriptor as Descriptor, status as Status) as Void {
 - Simulator BLE is mock-only — validate scanning/RSSI on physical `epix2`.
 - Simulator window off-screen? Reset `WindowX/WindowY` in `%APPDATA%\Garmin\ConnectIQ\simulator.ini` to `100,100`.
 - Timers: use `new Timer.Timer()` + instance `start(callback, ms, repeat)` / `stop()` — no static `Timer.startTimer` exists.
+
+## Simulator BLE Simulation (verified 2026-12-15)
+Mock-only, but the full code path runs without runtime errors:
+- Launch: `Stopped  0` / `No devices yet`, no IQ error dialog.
+- START (`onSelect` → `toggleLock()` → `toggleScan()` on empty list):
+  header toggles `Stopped` ↔ `Scanning...`; `setScanState` does not throw.
+- UP-hold (`onMenu`): menu opens; `onMenuItem` actions (e.g. Stop Scan)
+  execute against the shared view instance.
+- UP/DOWN (`onPreviousPage`/`onNextPage`) on an empty list: no throw
+  (index guards hold).
+- No real advertisements/RSSI in the sim — discovery, `isSameDevice()`
+  matching, and lock-on tracking are physical-epix2-only. See
+  `tasks-simulator.md` for the build/run sequence and the canonical
+  `bin\BLE_RSSI_INDICATOR.prg` filename rule.

@@ -247,3 +247,21 @@ Counter app confirmed working on device + simulator:
 - Lock-on: START on a device → `LOCKED` header, live RSSI/name for that device only; START again unlocks
 - Menu: Start Scan / Stop Scan / Lock Device / Unlock / Clear List
 - Test on physical epix2 with Bluetooth on and a nearby advertiser (phone/HR strap)
+
+## Tasks & Simulator Simulation (2026-12-15)
+Full procedure in `tasks-simulator.md`. Summary of verified facts:
+- `.vscode/tasks.json` tasks: `Build Project` (default build, `Ctrl+Shift+B`),
+  `Launch Simulator` (background), `Run App on Simulator (monkeydo)`,
+  `Clean Build`, `Deploy to Device`. The composite `Build + Run on Simulator`
+  task was removed 2026-12-15 — run the three steps in order instead.
+- Canonical output is `bin\BLE_RSSI_INDICATOR.prg` for Build, Run, and Deploy.
+  Historical mismatch (`test.prg` vs `BLE_RSSI_INDICATOR.prg`) caused the
+  simulator to run a stale binary — check `bin\` timestamps when behaviour
+  does not match edited source. `.md` files under `skills/` are not compiled
+  and cannot cause Monkey C runtime errors.
+- Simulator BLE simulation verified 2026-12-15 (mock-only): launch clean
+  (`Stopped  0` / `No devices yet`, no IQ error dialog); START toggles
+  `Scanning...`/`Stopped` via `setScanState` without throwing; UP-hold opens
+  the menu; selecting a menu item and UP/DOWN browsing on the empty list all
+  run without error. Real advertisements, RSSI values, and lock-on tracking
+  remain physical-epix2-only verification.

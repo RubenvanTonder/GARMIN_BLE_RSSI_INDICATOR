@@ -139,6 +139,7 @@ The `skills/` directory contains domain-specific guidance:
 - `ui-patterns.md` - WatchUi patterns, layouts, animations
 - `device-optimization.md` - epix gen 2 specific optimizations
 - `testing.md` - Simulator vs device testing strategies
+- `tasks-simulator.md` - `.vscode/tasks.json` build/run/deploy tasks + simulator BLE simulation procedure
 
 Create new skill files as needed during development.
 
@@ -164,3 +165,8 @@ Create new skill files as needed during development.
   - BLE API is `Toybox.BluetoothLowEnergy` (`setDelegate` in `onStart`, `setScanState(SCAN_STATE_SCANNING/OFF)`, `BleDelegate.onScanResults(Iterator)` → `ScanResult.getDeviceName()/getRssi()/isSameDevice()`); single shared view instance between App, BleDelegate, and BehaviorDelegate
   - Lock-on: START toggles lock on browsed device; scanning continues but only matching advertisements update display (live RSSI/name); UP/DOWN browse only when unlocked
   - Standing rule: update `skills/*.md` after each prompt
+- 2026-12-15: tasks.json cleanup + simulator BLE simulation verified:
+  - Removed composite `Build + Run on Simulator` task; run Build Project → Launch Simulator → Run App on Simulator (monkeydo) in order (see `skills/tasks-simulator.md`)
+  - Fixed `.prg` filename mismatch: Build/Run/Deploy now all use `bin\BLE_RSSI_INDICATOR.prg` (was `test.prg` vs `BLE_RSSI_INDICATOR.prg` — stale-binary trap presenting as spurious runtime errors; `.md` skills are never compiled and cannot cause Monkey C runtime errors)
+  - Simulator BLE simulation (mock-only): launch clean, START toggles `Scanning...`/`Stopped` via `setScanState` without throwing, UP-hold opens menu, menu item + UP/DOWN browse on empty list all run with no IQ error dialog; real advertisements/RSSI/lock-on remain device-only verification
+  - Skills updated: tasks-simulator (new), testing, ble-development
