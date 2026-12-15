@@ -2,13 +2,51 @@
 
 ## Device Specifications
 - **Model**: epix (Gen 2) / epix Pro
-- **Screen**: 260 x 260 pixels, round, AMOLED
+- **Screen**: 416 x 416 panel (`round-416x416` family); 260 x 260 logical
+  drawable size reported by `Dc.getWidth()/getHeight()` — verify per
+  device in `compiler.json` (`resolution` field), not from marketing specs
 - **Processor**: Sony CXD5602 (Cortex-M4F @ 120 MHz)
 - **Memory**: 64 MB RAM, 32 MB storage for apps
 - **BLE**: Bluetooth 5.0 / BLE 5.0
 - **Sensors**: GPS, HR, Pulse Ox, Compass, Barometer, Accelerometer, Gyroscope
 - **Battery**: Up to 16 days (smartwatch), 42 hrs (GPS)
 - **API Level**: 7.0.0+ (min 5.0.0 for this app)
+
+## Expanding to Other Watches (verified 2026-12-15, SDK 9.3.1)
+Device truth lives in `%APPDATA%\Garmin\ConnectIQ\Devices\<id>\compiler.json`
+(`resolution`, `deviceFamily`, `deviceGroup`, `launcherIcon`). Two
+different "same display" meanings — do not conflate them:
+
+### Same logical size as epix2 (416x416 panel, 60x60 launcher, API 5.2)
+Zero layout risk — identical drawable size and launcher size:
+`epix2` (current), `epix2pro47mm`, `fr265`, `d2mach1`. All four are in
+`manifest.xml` products and build-verified 2026-12-15.
+
+### True 260x260 panel (`round-260x260` family, 40x40 launcher, API 5.2)
+`fenix7`, `fenix7pro`, `fenix7pronowifi`, `fr255`, `fr255m`, `fr955`.
+Layout adapts (all positions are `dc.getWidth()/getHeight()`
+percentages) but fixed-pixel elements (bar widths/heights, icon sizes)
+render relatively larger, and the 60x60 launcher icon scales down to
+40x40. Verify each in the simulator before shipping. Older API 3.x
+260x260 devices (fenix6, vivoactive4, approachs62…) are excluded by
+`minApiLevel 5.0.0`.
+
+### Other 416x416 variants (not yet added)
+API 6.0: `approachs7243mm`, `fenix843mm`, `fenix943mm`, `fenix9pro43mm`,
+`fenixe`, `instinct3amoled50mm` (60x60 launcher). API 5.0 with 70x70
+launcher: `venu2`, `venu2plus` (icon scales up).
+
+### Expansion procedure
+1. Add `<iq:product id="<deviceId>"/>` entries to `manifest.xml`
+   (prefer VS Code "Monkey C: Edit Products"; manual addition works —
+   verified 2026-12-15).
+2. Build per device (one `.prg` per target; the Build Project task
+   builds `epix2` only):
+   `monkeyc.bat -g -w -d <deviceId> -f monkey.jungle -o bin\BLE_RSSI_INDICATOR_<deviceId>.prg -y <developer_key>`
+3. Simulate each new device (`monkeydo.bat <prg> <deviceId>`) and check
+   layout/icons; deploy per-device `.prg` to that watch.
+4. Launcher icon: 60x60 matches the 416 family; 40x40/70x70 families
+   scale it (acceptable) or supply a per-family drawable if desired.
 
 ## Performance Optimization
 

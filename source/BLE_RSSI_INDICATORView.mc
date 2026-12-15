@@ -2,6 +2,7 @@ import Toybox.Attention;
 import Toybox.BluetoothLowEnergy;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Time;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
@@ -10,6 +11,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
     private var _devices as Array<BluetoothLowEnergy.ScanResult>;
     private var _filteredRssi as Array<Number>;
     private var _sampleWindows as Array<Array<Number>>;
+    private var _lastSeen as Array<Number>;
     private var _index as Number;
     private var _scanning as Boolean;
     private var _lockedDevice as BluetoothLowEnergy.ScanResult?;
@@ -19,12 +21,14 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
     private var _hapticIntervalMs as Number;
     private var _displayLevel as Number;
     private var _lockedLevel as Number;
+    private var _lastAdvertisementAt as Number;
 
     function initialize() {
         View.initialize();
         _devices = [];
         _filteredRssi = [];
         _sampleWindows = [];
+        _lastSeen = [];
         _index = 0;
         _scanning = false;
         _lockedDevice = null;
@@ -34,6 +38,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         _hapticIntervalMs = 0;
         _displayLevel = 0;
         _lockedLevel = 0;
+        _lastAdvertisementAt = 0;
     }
 
     // Load your resources here
@@ -50,6 +55,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
     // Update the view
     function onUpdate(dc as Dc) as Void {
         View.onUpdate(dc);
+        checkScanIdle();
         var width = dc.getWidth();
         var height = dc.getHeight();
 
@@ -242,6 +248,8 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
 
     function addScanResult(result as BluetoothLowEnergy.ScanResult) as Void {
         var raw = result.getRssi();
+        var now = Time.now().value();
+        _lastAdvertisementAt = now;
         if (_lockedDevice != null) {
             if (result.isSameDevice(_lockedDevice)) {
                 _lockedDevice = result;
@@ -250,6 +258,9 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
                     if (result.isSameDevice(_devices[i])) {
                         _devices[i] = result;
                         _filteredRssi[i] = _lockedFilteredRssi;
+                        if (i < _lastSeen.size()) {
+                            _lastSeen[i] = now;
+                        }
                         break;
                     }
                 }
@@ -257,6 +268,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
             }
             return;
         }
+        pruneStaleDevices(now);
         for (var i = 0; i < _devices.size(); i++) {
             if (result.isSameDevice(_devices[i])) {
                 _devices[i] = result;
@@ -265,6 +277,10 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
                 } else {
                     _filteredRssi.add(raw);
                 }
+                if (i < _lastSeen.size()) {
+                    _lastSeen[i] = now;
+                }
+                sortDevicesByStrength();
                 WatchUi.requestUpdate();
                 return;
             }
@@ -275,7 +291,95 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         _devices.add(result);
         _filteredRssi.add(raw);
         _sampleWindows.add([raw]);
+        _lastSeen.add(now);
+        sortDevicesByStrength();
         WatchUi.requestUpdate();
+    }
+
+    // Drop devices not seen for >30 s (never the locked device).
+    // Keeps the list honest and bounds memory. Selection follows
+    // the selected device across removals.
+    function pruneStaleDevices(now as Number) as Void {
+        var STALE_AFTER_SEC = 30;
+        var selected = null;
+        if (_index >= 0 && _index < _devices.size()) {
+            selected = _devices[_index];
+        }
+        for (var i = _devices.size() - 1; i >= 0; i--) {
+            if (i < _lastSeen.size() && now - _lastSeen[i] > STALE_AFTER_SEC) {
+                if (_lockedDevice != null && _devices[i].isSameDevice(_lockedDevice)) {
+                    continue;
+                }
+                _devices.remove(_devices[i]);
+                if (i < _filteredRssi.size()) {
+                    _filteredRssi.remove(_filteredRssi[i]);
+                }
+                if (i < _sampleWindows.size()) {
+                    _sampleWindows.remove(_sampleWindows[i]);
+                }
+                if (i < _lastSeen.size()) {
+                    _lastSeen.remove(_lastSeen[i]);
+                }
+            }
+        }
+        if (selected != null) {
+            for (var j = 0; j < _devices.size(); j++) {
+                if (_devices[j].isSameDevice(selected)) {
+                    _index = j;
+                    break;
+                }
+            }
+        }
+        if (_index >= _devices.size()) {
+            _index = _devices.size() - 1;
+        }
+        if (_index < 0) {
+            _index = 0;
+        }
+    }
+
+    // Sort devices by filtered RSSI, strongest first. The three
+    // parallel arrays move together; _index is re-found by device
+    // identity so browsing selection does not jump around.
+    function sortDevicesByStrength() as Void {
+        var selected = null;
+        if (_index >= 0 && _index < _devices.size()) {
+            selected = _devices[_index];
+        }
+        var n = _devices.size();
+        for (var i = 0; i < n; i++) {
+            for (var j = i + 1; j < n; j++) {
+                if (_filteredRssi[j] > _filteredRssi[i]) {
+                    var td = _devices[i]; _devices[i] = _devices[j]; _devices[j] = td;
+                    var tf = _filteredRssi[i]; _filteredRssi[i] = _filteredRssi[j]; _filteredRssi[j] = tf;
+                    if (i < _sampleWindows.size() && j < _sampleWindows.size()) {
+                        var tw = _sampleWindows[i]; _sampleWindows[i] = _sampleWindows[j]; _sampleWindows[j] = tw;
+                    }
+                    if (i < _lastSeen.size() && j < _lastSeen.size()) {
+                        var tl = _lastSeen[i]; _lastSeen[i] = _lastSeen[j]; _lastSeen[j] = tl;
+                    }
+                }
+            }
+        }
+        if (selected != null) {
+            for (var k = 0; k < _devices.size(); k++) {
+                if (_devices[k].isSameDevice(selected)) {
+                    _index = k;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Battery guard: stop scanning after 60 s with no advertisements
+    // (unlocked only — locked tracking must keep scanning).
+    function checkScanIdle() as Void {
+        if (!_scanning || _lockedDevice != null) {
+            return;
+        }
+        if (_lastAdvertisementAt > 0 && Time.now().value() - _lastAdvertisementAt > 60) {
+            stopScan();
+        }
     }
 
     // Median of the last 5 raw samples. Rejects single-sample spikes
@@ -465,6 +569,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
     function startScan() as Void {
         BluetoothLowEnergy.setScanState(BluetoothLowEnergy.SCAN_STATE_SCANNING);
         _scanning = true;
+        _lastAdvertisementAt = Time.now().value();
         WatchUi.requestUpdate();
     }
 
@@ -486,6 +591,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         _devices = [];
         _filteredRssi = [];
         _sampleWindows = [];
+        _lastSeen = [];
         _index = 0;
         _lockedDevice = null;
         _lockedFilteredRssi = 0;

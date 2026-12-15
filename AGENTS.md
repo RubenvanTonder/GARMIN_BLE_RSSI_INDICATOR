@@ -199,3 +199,9 @@ Create new skill files as needed during development.
   - UP/DOWN arrows hidden while locked (browsing disabled); green selection fill removed — selected row is white text, others gray
   - Launcher icon redesigned at correct epix2 size 60x60 (was generic 24x24 grid; build warning gone): black bg, 5 signal bars in app bar colors, orange lock badge; already wired via `manifest.xml` `launcherIcon="@Drawables.LauncherIcon"` — no manifest edit needed
   - Skills updated: ui-patterns (list/icons), testing (SVG states)
+- 2026-12-15: List hygiene (sort/prune/auto-stop) + multi-device expansion (all targets build-verified):
+  - Sort by strength: parallel arrays sorted by filtered RSSI descending after each unlocked update; `_index` re-found by `isSameDevice()` so selection follows the device; locked mode never sorts
+  - Stale pruning: `_lastSeen` timestamps; devices unseen >30 s dropped (never locked); scan auto-stops after 60 s idle (unlocked only) via `checkScanIdle()` in `onUpdate`
+  - Expansion: products added — `epix2`, `epix2pro47mm`, `fr265`, `d2mach1` (all `round-416x416`, API 5.2, 60x60 launcher, identical logical size). Per-device builds: `bin\BLE_RSSI_INDICATOR_<device>.prg`. True-260x260 family (fenix7/fr955…, 40x40 launcher) documented but not added — see `device-optimization.md`
+  - Correction recorded: epix2 panel is 416x416 (`compiler.json` resolution); 260x260 is the logical drawable size
+  - Skills updated: ble-development (List Hygiene), device-optimization (expansion guide + spec correction)

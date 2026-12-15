@@ -77,6 +77,22 @@ for browsing (`_displayLevel`) and locked (`_lockedLevel`); seed locked
 with `barLevel()` on lock, reset on unlock/clear. See `ui-patterns.md`
 Signal Strength Visualization for the code.
 
+### List Hygiene: Sort by Strength + Stale Pruning + Scan Auto-Stop (2026-12-15)
+- **Sort by strength**: after each unlocked update, `_devices` /
+  `_filteredRssi` / `_sampleWindows` / `_lastSeen` are sorted together by
+  filtered RSSI descending (strongest first). `_index` is re-found by
+  `isSameDevice()` identity after sorting/pruning so the browsing
+  selection stays on the same device instead of jumping rows. Locked
+  mode never sorts.
+- **Stale pruning**: `_lastSeen[i]` (seconds, `Time.now().value()`) is
+  stamped on every advertisement; `pruneStaleDevices()` drops entries
+  unseen for >30 s on each unlocked callback (never the locked device).
+  Keeps the list honest and bounds memory at the 50-device cap.
+- **Scan auto-stop**: `checkScanIdle()` (called from `onUpdate`) stops
+  scanning after 60 s with no advertisements, unlocked only — locked
+  tracking keeps scanning. `_lastAdvertisementAt` resets in
+  `startScan()` and on every `addScanResult`.
+
 ### Lock-On Mode (track one device)
 Keep scanning, but filter `addScanResult` to the locked device
 (`result.isSameDevice(_lockedDevice)` → update stored result + redraw;
