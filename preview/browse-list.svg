@@ -10,7 +10,6 @@
 <rect x="199" y="81" width="7" height="9" fill="#FFFF00"/>
 <rect x="209" y="79" width="7" height="11" fill="#00FF00"/>
 <rect x="219" y="77" width="7" height="13" fill="#00FF00"/>
-<rect x="36" y="109" width="187" height="35" fill="#005500"/>
 <text x="130" y="119" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Beacon-A</text>
 <text x="130" y="137" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">-70 dBm</text>
 <rect x="179" y="124" width="7" height="5" fill="#FF0000"/>

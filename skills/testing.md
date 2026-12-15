@@ -255,11 +255,12 @@ Review every screen without starting the simulator:
 and writes `preview\*.svg` plus `preview\index.html`. States:
 `empty-stopped` (play icon), `empty-scanning` (lock icon),
 `browse-list` (3-row sliding list, middle selected), `browse-level0..5`,
-`locked-level0..5` (unlock icon), `menu`. Re-run the script after any UI
-change (geometry, colors, strings, bar thresholds). Font sizes
-approximate the Monkey C `FONT_*` constants; the layout monkey bitmap
-is noted, not embedded. Verified rendering 2026-12-15 (browse-list,
-locked-level5, empty-stopped, menu spot-checked in browser).
+`locked-level0..5` (orange key icon, no UP/DOWN arrows), `menu`. Re-run
+the script after any UI change (geometry, colors, strings, bar
+thresholds). Font sizes approximate the Monkey C `FONT_*` constants; the
+layout monkey bitmap is noted, not embedded. Verified rendering
+2026-12-15 (browse-list, locked-level5, empty-stopped, menu,
+launcher_icon spot-checked in browser).
 
 ## Tasks & Simulator Simulation (2026-12-15)
 Full procedure in `tasks-simulator.md`. Summary of verified facts:

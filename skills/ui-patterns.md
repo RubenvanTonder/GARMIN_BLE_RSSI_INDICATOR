@@ -404,10 +404,11 @@ level. Seed `_lockedLevel = barLevel(_lockedFilteredRssi)` in
 
 ### 3-Device Sliding List + Edge Button Icons (2026-12-15)
 Browsing shows a sliding window of 3 rows (name + dBm + mini bars each);
-the selected row (`_index`) is highlighted with a dark-green fill and the
-window slides by one when the selection reaches an edge, swapping in the
-next device. `drawDeviceList()` computes `start = clamp(_index - 1, 0,
-count - 3)`; rows start at 34% height, 15% apart. Mini bars
+the selected row (`_index`) is shown in white text (others gray — no
+background bar; the earlier dark-green fill was removed 2026-12-15) and
+the window slides by one when the selection reaches an edge, swapping in
+the next device. `drawDeviceList()` computes `start = clamp(_index - 1,
+0, count - 3)`; rows start at 34% height, 15% apart. Mini bars
 (`drawMiniBars()`) use the pure `barLevel()` mapping (no hysteresis
 state) at 7px wide bars. Locked view is unchanged (single device, large
 bars via `drawBars()` with hysteresis).
@@ -417,10 +418,12 @@ Button affordances are drawn at the physical edges with `Dc` primitives
 - START state icon (top-right status indicator, x=82%, y=18% — moved
   from right-middle 2026-12-15, no longer adjacent to the physical
   START button): green play triangle when stopped, red closed lock
-  (body + full arc shackle) when scanning, orange open lock (partial
-  arc) when locked.
+  (body + full arc shackle) when scanning, orange **key** glyph (ring
+  bow + diagonal shaft + teeth, `drawUnlockIcon()`) when locked — a
+  partial-arc padlock did not read as "unlocked" at 16px.
 - UP (left-upper, x=10%, y=34%): up triangle. DOWN (left-lower, y=66%):
-  down triangle.
+  down triangle. **Both arrows are hidden while locked** (browsing is
+  disabled then; guard on `_lockedDevice == null`).
 - Locked name at 30% height, locked dBm (`FONT_LARGE`) at 44%; browse
   dBm is `FONT_SMALL`.
 

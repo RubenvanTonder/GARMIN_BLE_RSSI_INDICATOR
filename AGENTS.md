@@ -194,3 +194,8 @@ Create new skill files as needed during development.
   - Position x=82%, y=18% (was right-middle x=90%, y=50%); now a status indicator level with the header, no longer adjacent to the physical START button
   - Colors: play green (`COLOR_GREEN`), lock red (`COLOR_RED`), unlock orange (`COLOR_ORANGE`); SVG mirror updated (`#00FF00`/`#FF0000`/`#FFA500`)
   - Skills updated: ui-patterns (Edge Button Icons)
+- 2026-12-15: Key unlock glyph, locked-mode arrow hiding, selection text-only, 60x60 launcher icon (build + SVG verified):
+  - Unlock icon redrawn as a key (ring bow + diagonal shaft + teeth, orange) — partial-arc padlock did not read as unlocked at 16px
+  - UP/DOWN arrows hidden while locked (browsing disabled); green selection fill removed — selected row is white text, others gray
+  - Launcher icon redesigned at correct epix2 size 60x60 (was generic 24x24 grid; build warning gone): black bg, 5 signal bars in app bar colors, orange lock badge; already wired via `manifest.xml` `launcherIcon="@Drawables.LauncherIcon"` — no manifest edit needed
+  - Skills updated: ui-patterns (list/icons), testing (SVG states)

@@ -100,11 +100,13 @@ function New-MiniBars {
 function New-ButtonIcons {
     param([string]$StartIcon)  # play | lock | unlock
     $parts = @()
-    # UP arrow (left-upper), DOWN arrow (left-lower)
-    $ux = [int]($W * 0.10); $uy = [int]($H * 0.34)
-    $parts += ('<polygon points="{0},{1} {2},{3} {4},{5}" fill="#FFFFFF"/>' -f $ux, ($uy - 9), ($ux - 9), ($uy + 5), ($ux + 9), ($uy + 5))
-    $dy = [int]($H * 0.66)
-    $parts += ('<polygon points="{0},{1} {2},{3} {4},{5}" fill="#FFFFFF"/>' -f $ux, ($dy + 9), ($ux - 9), ($dy - 5), ($ux + 9), ($dy - 5))
+    # UP/DOWN arrows (left edge) — hidden while locked (no browsing then)
+    if ($StartIcon -ne 'unlock') {
+        $ux = [int]($W * 0.10); $uy = [int]($H * 0.34)
+        $parts += ('<polygon points="{0},{1} {2},{3} {4},{5}" fill="#FFFFFF"/>' -f $ux, ($uy - 9), ($ux - 9), ($uy + 5), ($ux + 9), ($uy + 5))
+        $dy = [int]($H * 0.66)
+        $parts += ('<polygon points="{0},{1} {2},{3} {4},{5}" fill="#FFFFFF"/>' -f $ux, ($dy + 9), ($ux - 9), ($dy - 5), ($ux + 9), ($dy - 5))
+    }
     # START icon (top-right status indicator)
     $ix = [int]($W * 0.82); $cy = [int]($H * 0.18)
     if ($StartIcon -eq 'play') {
@@ -114,9 +116,12 @@ function New-ButtonIcons {
         $parts += ('<path d="M {0} {1} A 8 8 0 0 1 {2} {1}" fill="none" stroke="#FF0000" stroke-width="2"/>' -f ($ix - 8), ($cy - 3), ($ix + 8))
         $parts += ('<circle cx="{0}" cy="{1}" r="3" fill="#000000"/>' -f $ix, ($cy + 3))
     } else {
-        $parts += ('<rect x="{0}" y="{1}" width="16" height="12" fill="#FFA500"/>' -f ($ix - 8), ($cy - 3))
-        $parts += ('<path d="M {0} {1} A 8 8 0 0 1 {2} {3}" fill="none" stroke="#FFA500" stroke-width="2"/>' -f ($ix - 8), ($cy - 3), ($ix + 3), ($cy - 9))
-        $parts += ('<circle cx="{0}" cy="{1}" r="3" fill="#000000"/>' -f $ix, ($cy + 3))
+        # Key glyph: ring bow + diagonal shaft + teeth (orange)
+        $bx = $ix - 5; $by = $cy - 5
+        $parts += ('<circle cx="{0}" cy="{1}" r="5" fill="none" stroke="#FFA500" stroke-width="2"/>' -f $bx, $by)
+        $parts += ('<line x1="{0}" y1="{1}" x2="{2}" y2="{3}" stroke="#FFA500" stroke-width="2"/>' -f ($bx + 3), ($by + 3), ($ix + 8), ($cy + 8))
+        $parts += ('<line x1="{0}" y1="{1}" x2="{2}" y2="{3}" stroke="#FFA500" stroke-width="2"/>' -f ($ix + 4), ($cy + 4), ($ix + 4), ($cy + 9))
+        $parts += ('<line x1="{0}" y1="{1}" x2="{2}" y2="{3}" stroke="#FFA500" stroke-width="2"/>' -f ($ix + 8), ($cy + 8), ($ix + 8), ($cy + 12))
     }
     return ($parts -join "`n")
 }
@@ -177,7 +182,6 @@ function New-ListView {
         $row = $rows[$r]
         $y = $RowY0 + $r * $RowH
         if ($row.Selected) {
-            $b += ('<rect x="{0}" y="{1}" width="{2}" height="{3}" fill="#005500"/>' -f [int]($W * 0.14), ($y - [int]($RowH / 2) + 2), [int]($W * 0.72), ($RowH - 4))
             $color = '#FFFFFF'
         } else {
             $color = '#AAAAAA'

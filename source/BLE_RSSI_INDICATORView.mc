@@ -127,8 +127,6 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
                 filtered = _filteredRssi[i];
             }
             if (selected) {
-                dc.setColor(Graphics.COLOR_DK_GREEN, Graphics.COLOR_TRANSPARENT);
-                dc.fillRectangle((width * 14) / 100, y - rowH / 2 + 2, (width * 72) / 100, rowH - 4);
                 dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             } else {
                 dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
@@ -168,11 +166,14 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
 
     // Icons at the physical button edges (epix2: UP left-upper, DOWN
     // left-lower). START state icon sits top-right as a status indicator:
-    // green play when stopped, red lock when scanning, orange unlock
-    // when locked. UP/DOWN show arrows. Replaces the old hint text lines.
+    // green play when stopped, red lock when scanning, orange key when
+    // locked. UP/DOWN arrows show only while unlocked (hidden when
+    // locked, since browsing is disabled then). Replaces hint text.
     function drawButtonIcons(dc as Dc, width as Number, height as Number) as Void {
-        drawArrow(dc, (width * 10) / 100, (height * 34) / 100, true, Graphics.COLOR_WHITE);
-        drawArrow(dc, (width * 10) / 100, (height * 66) / 100, false, Graphics.COLOR_WHITE);
+        if (_lockedDevice == null) {
+            drawArrow(dc, (width * 10) / 100, (height * 34) / 100, true, Graphics.COLOR_WHITE);
+            drawArrow(dc, (width * 10) / 100, (height * 66) / 100, false, Graphics.COLOR_WHITE);
+        }
         var ix = (width * 82) / 100;
         var iy = (height * 18) / 100;
         if (_lockedDevice != null) {
@@ -212,14 +213,19 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         dc.fillCircle(cx, cy + 3, 3);
     }
 
+    // Key glyph: circular bow (ring) upper-left, diagonal shaft to
+    // lower-right, two teeth. Reads as "unlocked" at 16px where a
+    // partial-arc padlock did not.
     function drawUnlockIcon(dc as Dc, cx as Number, cy as Number, color as Number) as Void {
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        var w = 16;
-        var h = 12;
-        dc.fillRectangle(cx - w / 2, cy - h / 2 + 3, w, h);
-        dc.drawArc(cx, cy - h / 2 + 3, w / 2, Graphics.ARC_CLOCKWISE, 180, 300);
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx, cy + 3, 3);
+        var bowX = cx - 5;
+        var bowY = cy - 5;
+        dc.drawCircle(bowX, bowY, 5);
+        dc.drawCircle(bowX, bowY, 3);
+        dc.drawLine(bowX + 3, bowY + 3, cx + 8, cy + 8);
+        dc.drawLine(bowX + 3, bowY + 4, cx + 8, cy + 9);
+        dc.drawLine(cx + 4, cy + 4, cx + 4, cy + 9);
+        dc.drawLine(cx + 8, cy + 8, cx + 8, cy + 12);
     }
 
     function onHide() as Void {
