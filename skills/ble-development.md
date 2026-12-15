@@ -62,12 +62,35 @@ list; seed the locked filter from the browsed value on lock. See
 `filterRssi()` / `barLevel()` in `BLE_RSSI_INDICATORView` and
 `ui-patterns.md` Signal Strength Visualization.
 
+### Bar Level: Non-Linear dB Thresholds + Hysteresis (2026-12-15)
+dB is logarithmic (10 dB = 10× power), so equal dB steps compress the
+strong end. Rising thresholds for levels 1–5 are non-linear: −90, −80,
+−72, −67, −62 dBm (gaps 10/8/5/5 dB — wider at the weak end, tighter at
+the strong end). `stableBarLevel(filtered, previous)` adds a 3 dB fall
+band: rise immediately at the threshold, fall only below threshold − 3 dB,
+preventing bar and haptic-cadence flutter at boundaries. Separate state
+for browsing (`_displayLevel`) and locked (`_lockedLevel`); seed locked
+with `barLevel()` on lock, reset on unlock/clear. See `ui-patterns.md`
+Signal Strength Visualization for the code.
+
 ### Lock-On Mode (track one device)
 Keep scanning, but filter `addScanResult` to the locked device
 (`result.isSameDevice(_lockedDevice)` → update stored result + redraw;
 ignore all others). START toggles lock/unlock; UP/DOWN browse only when
 unlocked. Display locked name + large RSSI. See
 `BLE_RSSI_INDICATORView.lockOnCurrent()` / `toggleLock()`.
+
+### Locked-Device Haptic Feedback (added 2026-12-15)
+While locked, a `Timer.Timer` pulses `Attention.VibeProfile(50, 100)`
+(guarded by `has :vibrate`) at an interval derived from
+`barLevel(_lockedFilteredRssi)`: 5→500 ms, 4→900 ms, 3→1500 ms, 2→2200 ms,
+1→3200 ms, 0→timer stopped. Stronger signal pulses quicker. The timer
+starts in `lockOnCurrent()`, stops in `unlock()` / `clearDevices()` /
+`onHide()`, self-stops if a tick finds no locked device, and restarts
+itself when the level (hence interval) changes. Haptics fire **only**
+while locked — never while browsing unlocked. See `ui-patterns.md`
+"Locked-Device RSSI Haptics" for the full pattern. Simulator has no
+motor; cadence/feel are device-only verification.
 
 ### Connecting to Device
 Pair from a `ScanResult` (see SDK `NordicThingy52` sample):

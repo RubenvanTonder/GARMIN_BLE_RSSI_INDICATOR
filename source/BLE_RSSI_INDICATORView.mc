@@ -1,6 +1,8 @@
+import Toybox.Attention;
 import Toybox.BluetoothLowEnergy;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 class BLE_RSSI_INDICATORView extends WatchUi.View {
@@ -11,6 +13,10 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
     private var _scanning as Boolean;
     private var _lockedDevice as BluetoothLowEnergy.ScanResult?;
     private var _lockedFilteredRssi as Number;
+    private var _hapticTimer as Timer.Timer?;
+    private var _hapticIntervalMs as Number;
+    private var _displayLevel as Number;
+    private var _lockedLevel as Number;
 
     function initialize() {
         View.initialize();
@@ -20,6 +26,10 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         _scanning = false;
         _lockedDevice = null;
         _lockedFilteredRssi = 0;
+        _hapticTimer = null;
+        _hapticIntervalMs = 0;
+        _displayLevel = 0;
+        _lockedLevel = 0;
     }
 
     // Load your resources here
@@ -59,7 +69,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
             dc.drawText(width / 2, height * 0.52, Graphics.FONT_LARGE,
                 _lockedFilteredRssi + " dBm",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            drawBars(dc, width, (height * 62) / 100, _lockedFilteredRssi);
+            drawBars(dc, width, (height * 62) / 100, _lockedFilteredRssi, true);
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
             dc.drawText(width / 2, height * 0.70, Graphics.FONT_XTINY,
                 "Tracking device...",
@@ -88,7 +98,7 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
             dc.drawText(width / 2, height * 0.52, Graphics.FONT_MEDIUM,
                 filtered + " dBm",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            drawBars(dc, width, (height * 62) / 100, filtered);
+            drawBars(dc, width, (height * 62) / 100, filtered, false);
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
             dc.drawText(width / 2, height * 0.70, Graphics.FONT_XTINY,
                 (_index + 1) + " / " + _devices.size(),
@@ -111,24 +121,13 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
     }
 
     function onHide() as Void {
+        stopHaptics();
     }
 
     function displayName(device as BluetoothLowEnergy.ScanResult) as String {
         var name = device.getDeviceName();
         if (name != null) {
             return name;
-        }
-        try {
-            var uuids = device.getServiceUuids();
-            var first = uuids.next();
-            if (first != null) {
-                return "svc:" + first.toString();
-            }
-        } catch (e) {
-        }
-        var appearance = device.getAppearance();
-        if (appearance != 0) {
-            return "app:" + appearance;
         }
         return "(unnamed)";
     }
@@ -177,19 +176,53 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         return (previous * 7 + raw * 3) / 10;
     }
 
+    // Rising thresholds in dBm for levels 1..5. dB is logarithmic
+    // (10 dB = 10x power), so equal dB steps compress the strong end.
+    // Gaps widen toward the weak end (10/8/5/5 dB) for resolution
+    // where peak-hunting happens.
     function barLevel(filtered as Number) as Number {
-        if (filtered >= -55) {
+        if (filtered >= -62) {
             return 5;
-        } else if (filtered >= -65) {
+        } else if (filtered >= -67) {
             return 4;
-        } else if (filtered >= -75) {
+        } else if (filtered >= -72) {
             return 3;
-        } else if (filtered >= -85) {
+        } else if (filtered >= -80) {
             return 2;
-        } else if (filtered >= -95) {
+        } else if (filtered >= -90) {
             return 1;
         }
         return 0;
+    }
+
+    function risingThreshold(level as Number) as Number {
+        if (level >= 5) {
+            return -62;
+        } else if (level == 4) {
+            return -67;
+        } else if (level == 3) {
+            return -72;
+        } else if (level == 2) {
+            return -80;
+        } else if (level == 1) {
+            return -90;
+        }
+        return 0;
+    }
+
+    // Hysteresis: rise immediately at the threshold, fall only after
+    // dropping HYSTERESIS_DB below it. Prevents bar/cadence flutter
+    // when filtered RSSI hovers at a threshold.
+    function stableBarLevel(filtered as Number, previous as Number) as Number {
+        var HYSTERESIS_DB = 3;
+        var level = previous;
+        while (level < 5 && filtered >= risingThreshold(level + 1)) {
+            level++;
+        }
+        while (level > 0 && filtered < risingThreshold(level) - HYSTERESIS_DB) {
+            level--;
+        }
+        return level;
     }
 
     function barColor(level as Number) as Number {
@@ -207,8 +240,15 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         return Graphics.COLOR_DK_GRAY;
     }
 
-    function drawBars(dc as Dc, width as Number, y as Number, filtered as Number) as Void {
-        var level = barLevel(filtered);
+    function drawBars(dc as Dc, width as Number, y as Number, filtered as Number, locked as Boolean) as Void {
+        var level;
+        if (locked) {
+            _lockedLevel = stableBarLevel(filtered, _lockedLevel);
+            level = _lockedLevel;
+        } else {
+            _displayLevel = stableBarLevel(filtered, _displayLevel);
+            level = _displayLevel;
+        }
         var barWidth = 18;
         var gap = 6;
         var totalWidth = 5 * barWidth + 4 * gap;
@@ -243,12 +283,16 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         if (!_scanning) {
             startScan();
         }
+        _lockedLevel = barLevel(_lockedFilteredRssi);
+        startHaptics();
         WatchUi.requestUpdate();
     }
 
     function unlock() as Void {
         _lockedDevice = null;
         _lockedFilteredRssi = 0;
+        _lockedLevel = 0;
+        stopHaptics();
         WatchUi.requestUpdate();
     }
 
@@ -306,7 +350,63 @@ class BLE_RSSI_INDICATORView extends WatchUi.View {
         _index = 0;
         _lockedDevice = null;
         _lockedFilteredRssi = 0;
+        _lockedLevel = 0;
+        stopHaptics();
         WatchUi.requestUpdate();
+    }
+
+    function hapticIntervalForLevel(level as Number) as Number {
+        if (level >= 5) {
+            return 500;
+        } else if (level == 4) {
+            return 900;
+        } else if (level == 3) {
+            return 1500;
+        } else if (level == 2) {
+            return 2200;
+        } else if (level == 1) {
+            return 3200;
+        }
+        return 0;
+    }
+
+    function startHaptics() as Void {
+        stopHaptics();
+        _hapticIntervalMs = hapticIntervalForLevel(_lockedLevel);
+        if (_hapticIntervalMs <= 0) {
+            return;
+        }
+        _hapticTimer = new Timer.Timer();
+        _hapticTimer.start(method(:onHapticTick), _hapticIntervalMs, true);
+    }
+
+    function stopHaptics() as Void {
+        if (_hapticTimer != null) {
+            _hapticTimer.stop();
+            _hapticTimer = null;
+        }
+        _hapticIntervalMs = 0;
+    }
+
+    function onHapticTick() as Void {
+        if (_lockedDevice == null) {
+            stopHaptics();
+            return;
+        }
+        _lockedLevel = stableBarLevel(_lockedFilteredRssi, _lockedLevel);
+        var interval = hapticIntervalForLevel(_lockedLevel);
+        if (interval <= 0) {
+            stopHaptics();
+            return;
+        }
+        if (interval != _hapticIntervalMs) {
+            _hapticIntervalMs = interval;
+            _hapticTimer.stop();
+            _hapticTimer.start(method(:onHapticTick), interval, true);
+        }
+        if (Attention has :vibrate) {
+            Attention.vibrate([new Attention.VibeProfile(50, 100)]);
+        }
     }
 
     function isScanning() as Boolean {

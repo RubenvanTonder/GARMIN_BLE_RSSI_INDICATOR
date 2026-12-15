@@ -261,6 +261,27 @@ function vibrateOnce() as Void {
 haptics on device only. Avoid calling `vibrate()` during `onShow()` before
 first draw; trigger from button handlers or timer callbacks instead.
 
+### Locked-Device RSSI Haptics (verified build 2026-12-15, device feel unverified)
+While locked onto a BLE device, pulse faster as the signal strengthens —
+the wearer can hunt for the strongest spot by feel, eyes off the watch.
+Implementation in `BLE_RSSI_INDICATORView` (`startHaptics()` /
+`onHapticTick()` / `hapticIntervalForLevel()`):
+
+- A repeating `Timer.Timer` is started in `lockOnCurrent()` and stopped in
+  `unlock()`, `clearDevices()`, and `onHide()`. It never runs unlocked.
+- Each tick re-checks `_lockedDevice != null` (self-stops if unlocked),
+  recomputes the stable level via `stableBarLevel(_lockedFilteredRssi,
+  _lockedLevel)` (hysteresis — see Signal Strength Visualization), and
+  restarts the timer with the new interval when the level changed
+  (`stop()` + `start()` on the same instance). Level 0 stops the timer.
+- Pulse: `Attention.vibrate([new Attention.VibeProfile(50, 100)])`,
+  guarded by `Attention has :vibrate`.
+- Interval mapping (user-chosen "slower" set): level 5 (>= -62 dBm) 500 ms,
+  4 (>= -67) 900 ms, 3 (>= -72) 1500 ms, 2 (>= -80) 2200 ms, 1 (>= -90)
+  3200 ms, 0 none. Stronger signal = quicker succession, per requirement.
+- Simulator has no motor: the timer/vibrate calls execute harmlessly in
+  the sim, but pulse feel and cadence are physical-epix2-only verification.
+
 ### Easing Functions
 ```monkeyc
 // Simple linear interpolation
@@ -302,14 +323,39 @@ function filterRssi(previous as Number, raw as Number) as Number {
     return (previous * 7 + raw * 3) / 10;
 }
 
-// 5-bar level from filtered RSSI
+// 5-bar level from filtered RSSI. dB is logarithmic (10 dB = 10x power),
+// so equal dB steps compress the strong end. Thresholds are non-linear:
+// gaps widen toward the weak end (10/8/5/5 dB) for resolution where
+// peak-hunting happens. Rising thresholds (dBm) for levels 1..5:
+// -90, -80, -72, -67, -62.
 function barLevel(filtered as Number) as Number {
-    if (filtered >= -55) { return 5; }
-    else if (filtered >= -65) { return 4; }
-    else if (filtered >= -75) { return 3; }
-    else if (filtered >= -85) { return 2; }
-    else if (filtered >= -95) { return 1; }
+    if (filtered >= -62) { return 5; }
+    else if (filtered >= -67) { return 4; }
+    else if (filtered >= -72) { return 3; }
+    else if (filtered >= -80) { return 2; }
+    else if (filtered >= -90) { return 1; }
     return 0;
+}
+
+function risingThreshold(level as Number) as Number {
+    if (level >= 5) { return -62; }
+    else if (level == 4) { return -67; }
+    else if (level == 3) { return -72; }
+    else if (level == 2) { return -80; }
+    else if (level == 1) { return -90; }
+    return 0;
+}
+
+// Hysteresis (3 dB fall band): rise immediately at the threshold, fall
+// only after dropping 3 dB below it. Prevents bar/cadence flutter when
+// filtered RSSI hovers at a threshold. Stateful — pass the previous
+// level; seed with barLevel() on lock, reset to 0 on unlock/clear.
+function stableBarLevel(filtered as Number, previous as Number) as Number {
+    var HYSTERESIS_DB = 3;
+    var level = previous;
+    while (level < 5 && filtered >= risingThreshold(level + 1)) { level++; }
+    while (level > 0 && filtered < risingThreshold(level) - HYSTERESIS_DB) { level--; }
+    return level;
 }
 
 // Per-bar color: red -> orange -> yellow -> green (lit), dark gray (unlit)
@@ -324,6 +370,14 @@ function barColor(level as Number) as Number {
 Store one filtered value per device (parallel array to the `ScanResult`
 list); seed the locked-device filter from the browsed value on lock.
 See `drawBars()` / `filterRssi()` in `BLE_RSSI_INDICATORView`.
+
+Hysteresis state: `_displayLevel` (browsing) and `_lockedLevel` (locked)
+are separate — `drawBars(..., locked)` updates the matching one, and the
+haptic tick updates `_lockedLevel` so bars and cadence share one stable
+level. Seed `_lockedLevel = barLevel(_lockedFilteredRssi)` in
+`lockOnCurrent()`; reset both to 0 on unlock/clear. Verified build
+2026-12-15; threshold-flutter behaviour is device-only verification
+(simulator BLE is mock).
 
 ### Status Indicators
 ```monkeyc

@@ -170,3 +170,12 @@ Create new skill files as needed during development.
   - Fixed `.prg` filename mismatch: Build/Run/Deploy now all use `bin\BLE_RSSI_INDICATOR.prg` (was `test.prg` vs `BLE_RSSI_INDICATOR.prg` — stale-binary trap presenting as spurious runtime errors; `.md` skills are never compiled and cannot cause Monkey C runtime errors)
   - Simulator BLE simulation (mock-only): launch clean, START toggles `Scanning...`/`Stopped` via `setScanState` without throwing, UP-hold opens menu, menu item + UP/DOWN browse on empty list all run with no IQ error dialog; real advertisements/RSSI/lock-on remain device-only verification
   - Skills updated: tasks-simulator (new), testing, ble-development
+- 2026-12-15: Locked-only RSSI haptic pulses added (build verified, device feel unverified):
+  - `Timer.Timer` started in `lockOnCurrent()`, stopped in `unlock()` / `clearDevices()` / `onHide()`; tick self-stops if unlocked and restarts itself when the bar level changes
+  - Interval by `barLevel(_lockedFilteredRssi)`: 5→500 ms, 4→900 ms, 3→1500 ms, 2→2200 ms, 1→3200 ms, 0→silent; pulse `VibeProfile(50, 100)` guarded by `has :vibrate` — stronger signal, quicker succession; never fires while unlocked/browsing
+  - Simulator not run for this change (per user instruction); simulator has no motor — cadence/feel are physical-epix2-only verification
+  - Skills updated: ui-patterns (Locked-Device RSSI Haptics), ble-development (Locked-Device Haptic Feedback)
+- 2026-12-15: Non-linear dB bar thresholds + 3 dB hysteresis (build verified, device flutter unverified):
+  - dB is logarithmic (10 dB = 10x power) — equal dB steps compress the strong end. Rising thresholds now 1:-90, 2:-80, 3:-72, 4:-67, 5:-62 dBm (gaps 10/8/5/5 dB, user-specified)
+  - `stableBarLevel(filtered, previous)`: rise immediately at threshold, fall only below threshold - 3 dB; separate `_displayLevel`/`_lockedLevel` state shared by bars and haptic cadence; seeded with `barLevel()` on lock, reset on unlock/clear
+  - Skills updated: ui-patterns (Signal Strength Visualization + haptic level refs corrected), ble-development (Bar Level section)
